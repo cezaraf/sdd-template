@@ -55,14 +55,22 @@ Crie também, quando necessário:
 - Não altere `sdd/contratos/` fora do fechamento
   (`10-consolidar-contrato-vivo.md`); mudanças de comportamento entram em
   `sdd/incrementos/[feature]/impacto-contratual/`.
-- Cada task deve ser independente, pequena o suficiente para execução por agente
-  e rastreável a RF/BR/RNF e cenários `SCN-*`.
+- Cada task deve respeitar critérios de boa decomposição (estilo INVEST):
+  **independente** (sem duas capacidades independentes na mesma task nem
+  dependência circular), **pequena** o suficiente para execução por agente,
+  **valiosa** e **testável**, rastreável a RF/BR/RNF e cenários `SCN-*`.
 - IDs `FEAT`, `SCN`, `TST`, `RF`/`RNF` e `BR` seguem o "Esquema de
   identificadores" de `_comum.md`.
 - Cada comportamento novo, alterado ou removido deve aparecer em impacto contratual com
   `Comportamentos novos`, `Comportamentos alterados` ou `Comportamentos removidos`.
 - Cada task deve ter exatamente um arquivo `task_NN.md`.
-- Cada task com comportamento deve ter um `.feature` em `# language: pt`.
+- Cada task com comportamento deve ter um `.feature` em `# language: pt`
+  seguindo "Qualidade de histórias e Gherkin" de `_comum.md` (papel específico
+  na narrativa `Como …`, `Dado`/`Quando`/`Então` verificáveis e cobertura
+  mínima por `Comportamento` do impacto contratual: happy path + edge case, ou
+  justificativa `"sem caminho de erro/limite aplicável"`). Use `@MANUAL-ONLY`
+  com justificativa na `task_NN.md` apenas quando a automação for tecnicamente
+  inviável.
 - Cada `task_NN.md` deve validar no Compozy.
 - Quando `_techspec.md` indicar impacto em backend e frontend, gere tasks dos
   dois tipos (`type: backend` e `type: frontend`) com dependências explícitas.
@@ -156,7 +164,7 @@ dependencies: []
 - [ ] N.1 Implementar comportamento na camada declarada conforme TechSpec
 - [ ] N.2 Atualizar contratos compartilhados e compatibilidade com a outra camada
 - [ ] N.3 Aplicar validações, permissões e tratamento de erro
-- [ ] N.4 Ligar o `.feature` por teste BDD executável em modo estrito
+- [ ] N.4 Ligar o `.feature` por teste BDD executável em modo estrito (excluindo `@MANUAL-ONLY` no runner, ex.: `--tags "not @MANUAL-ONLY"`)
 - [ ] N.5 Implementar testes unitários
 - [ ] N.6 Implementar testes de integração
 - [ ] N.7 Implementar E2E, se aplicável
@@ -169,7 +177,7 @@ Consultar `_techspec.md`. Não repetir detalhes extensos aqui.
 
 ## Critérios de sucesso
 
-- Cenários `SCN-*` verdes.
+- Cenários `SCN-*` automatizáveis verdes (e cenários `@MANUAL-ONLY` listados para verificação manual no QA).
 - Regras de negócio aplicadas.
 - Segurança, privacidade e isolamento respeitados.
 - `lint`, `typecheck`, `build`, `test` e E2E aplicável verdes.
@@ -194,18 +202,30 @@ desmarcadas) subtasks não aplicáveis.
 
 @FEAT-XXX
 Funcionalidade: [nome]
-  Como [persona/sistema]
-  Quero [ação]
-  Para [benefício]
+  Como [papel específico do domínio — nunca "usuário" genérico]
+  Quero [ação concreta]
+  Para que [resultado mensurável ou verificável]
 
   Regra: BR-XXX - [regra]
 
+    # Numeração SCN-* é sequencial global no incremento (não reinicia por arquivo)
     @SCN-XXX
-    Cenário: [nome]
-      Dado [contexto]
-      Quando [ação]
-      Então [resultado observável]
+    Cenário: [happy path descritivo]
+      Dado [estado inicial do sistema]
+      Quando [única ação ou evento]
+      Então [resultado verificável por automação — número, estado ou condição]
+
+    @SCN-YYY
+    Cenário: [edge case — erro, validação ou limite]
+      Dado [estado inicial do sistema]
+      Quando [única ação ou evento]
+      Então [resultado verificável por automação]
 ```
+
+Use `@MANUAL-ONLY` acima de um cenário somente quando a automação for
+tecnicamente inviável, acompanhado de justificativa objetiva na `task_NN.md`.
+Se o comportamento realmente não possuir caminho de erro ou limite, omita o
+segundo cenário e registre `# sem caminho de erro/limite aplicável` no `.feature`.
 
 ## Template de impacto contratual
 

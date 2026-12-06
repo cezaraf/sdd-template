@@ -2,8 +2,8 @@
 #
 # Instalador do SDD Template (https://github.com/cezaraf/sdd-template)
 #
-# Instala o fluxo SDD como skills/commands em Claude Code, Codex e OpenCode,
-# em escopo global ou por projeto, e opcionalmente instala o CLI do Compozy.
+# Instala o fluxo SDD como skills/commands em Claude Code, Codex, OpenCode e
+# Antigravity, em escopo global ou por projeto, e opcionalmente instala o CLI do Compozy.
 #
 # Uso:
 #   curl -fsSL https://raw.githubusercontent.com/cezaraf/sdd-template/main/install.sh | bash
@@ -11,18 +11,24 @@
 #
 set -euo pipefail
 
+REPO_EXPLICIT=0
+[ -n "${SDD_REPO:-}" ] && REPO_EXPLICIT=1
 REPO="${SDD_REPO:-cezaraf/sdd-template}"
 REF="main"
+REF_EXPLICIT=0
 SCOPE=""            # global | project
 PROJECT_DIR=""
-TOOLS="claude,codex,opencode"
+TOOLS="claude,codex,opencode,antigravity"
 INSTALL_COMPOZY=1
 UNINSTALL=0
 DRY_RUN=0
 
-PROMPTS="00-iniciar-incremento-sdd 01-criar-prd 02-criar-techspec 03-criar-tasks \
+PROMPTS_OPTIONAL="discovery-requisitos"
+PROMPTS_REQUIRED="00-iniciar-incremento-sdd 01-criar-prd 02-criar-techspec 03-criar-tasks \
 04-auditar-especificacao 05-instalar-rules-skills 06-executar-task \
 07-revisar-implementacao 08-executar-qa 09-corrigir-bugs 10-consolidar-contrato-vivo"
+PROMPTS="$PROMPTS_OPTIONAL $PROMPTS_REQUIRED"
+ACTIVE_PROMPTS=""
 
 # etapas de verificação: registradas também como AGENTS (contexto isolado —
 # auditor/revisor/QA não devem herdar o viés da sessão que implementou)
@@ -71,7 +77,7 @@ write_file() { # write_file <caminho>  (conteúdo via stdin)
 usage() {
   cat <<'EOF'
 Instalador do SDD Template — fluxo SDD como skills/commands em
-Claude Code, Codex e OpenCode, com instalação opcional do Compozy.
+Claude Code, Codex, OpenCode e Antigravity, com instalação opcional do Compozy.
 
 Uso:
   curl -fsSL https://raw.githubusercontent.com/cezaraf/sdd-template/main/install.sh | bash
@@ -80,10 +86,10 @@ Uso:
 Flags:
   --global                escopo global (home do usuário)
   --project [dir]         escopo por projeto (default: raiz git do diretório atual)
-  --tools LISTA           claude,codex,opencode (default: os três)
+  --tools LISTA           claude,codex,opencode,antigravity (default: os quatro)
   --skip-compozy          não instala o CLI do Compozy
   --ref REF               branch ou tag do template (default: main)
-  --uninstall             remove skills/commands gerados no escopo escolhido
+  --uninstall             remove todos os artefatos SDD do escopo escolhido (ignora --tools)
   --dry-run               mostra o que seria feito, sem escrever
   -h | --help             esta ajuda
 
@@ -94,6 +100,7 @@ EOF
 
 step_desc() { # descrição curta de cada etapa (pt-BR, uma linha, sem aspas duplas)
   case "$1" in
+    discovery-requisitos)        echo "SDD Discovery (opcional) — Extrair domínios, stakeholders, conflitos e incrementos candidatos de transcrições ou briefings" ;;
     00-iniciar-incremento-sdd)   echo "SDD 00 — Iniciar incremento: triagem, trilha de rigor, brief e incremento.yaml" ;;
     01-criar-prd)                echo "SDD 01 — Criar PRD do incremento a partir do brief" ;;
     02-criar-techspec)           echo "SDD 02 — Criar TechSpec (trilhas medium/large)" ;;
@@ -113,6 +120,7 @@ is_agent_step() { case " $AGENT_STEPS " in *" $1 "*) return 0 ;; *) return 1 ;; 
 
 skill_slug() { # nome de invocação: prefixo + slug curto sem número
   case "$1" in
+    discovery-requisitos)        echo "$PREFIX-discovery" ;;
     00-iniciar-incremento-sdd)   echo "$PREFIX-iniciar-incremento" ;;
     01-criar-prd)                echo "$PREFIX-criar-prd" ;;
     02-criar-techspec)           echo "$PREFIX-criar-techspec" ;;
@@ -143,17 +151,29 @@ agent_desc() { # quando delegar para o agent (sem aspas duplas no texto)
   esac
 }
 
-strip_agents_block() { # remove o bloco SDD de um AGENTS.md (exige ambos os marcadores)
-  local file="$1"
+strip_agents_block() { # remove o bloco SDD de um AGENTS.md (valida pares, tolera CRLF, preserva symlink)
+  local file="$1" tmp
   [ -f "$file" ] || return 0
-  if grep -qF "$MARKER_BEGIN" "$file" && grep -qF "$MARKER_END" "$file"; then
-    awk -v b="$MARKER_BEGIN" -v e="$MARKER_END" '
-      $0==b {skip=1; next}
-      $0==e {skip=0; next}
-      !skip {print}' "$file" >"$file.tmp" && mv "$file.tmp" "$file"
-  elif grep -qF "$MARKER_BEGIN" "$file"; then
-    warn "AGENTS.md tem marcador de início sem o de fim; bloco SDD não foi tocado"
-    return 1
+  if grep -qF "$MARKER_BEGIN" "$file" || grep -qF "$MARKER_END" "$file"; then
+    tmp="$(mktemp)"
+    if awk -v b="$MARKER_BEGIN" -v e="$MARKER_END" '
+      { l=$0; sub(/\r$/,"",l) }
+      l==b { if (skip) exit 1; skip=1; next }
+      l==e { if (!skip) exit 1; skip=0; next }
+      !skip { print }
+      END { if (skip) exit 1 }' "$file" >"$tmp"; then
+      if cat "$tmp" >"$file"; then
+        rm -f "$tmp"
+      else
+        rm -f "$tmp"
+        warn "não foi possível escrever em $file"
+        return 1
+      fi
+    else
+      rm -f "$tmp"
+      warn "AGENTS.md tem marcadores SDD malformados ou fora de ordem; bloco SDD não foi tocado"
+      return 1
+    fi
   fi
 }
 
@@ -167,7 +187,7 @@ while [ $# -gt 0 ]; do
       if [ $# -gt 1 ] && [ "${2#--}" = "$2" ]; then PROJECT_DIR="$2"; shift; fi ;;
     --tools)         [ $# -gt 1 ] || die "--tools exige valor"; TOOLS="$2"; shift ;;
     --skip-compozy)  INSTALL_COMPOZY=0 ;;
-    --ref)           [ $# -gt 1 ] || die "--ref exige valor"; REF="$2"; shift ;;
+    --ref)           [ $# -gt 1 ] || die "--ref exige valor"; REF="$2"; REF_EXPLICIT=1; shift ;;
     --uninstall)     UNINSTALL=1 ;;
     --dry-run)       DRY_RUN=1 ;;
     -h|--help)       usage ;;
@@ -176,14 +196,22 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# valida --tools item a item (rejeita valores desconhecidos)
+# valida SDD_PREFIX (Agent Skills / Claude / Codex: a-z, 0-9 e hífen simples, sem iniciar/terminar com hífen)
+case "$PREFIX" in
+  *[!a-z0-9-]*|-*|*-|*--*|"") die "SDD_PREFIX inválido: '$PREFIX' (use apenas a-z, 0-9 e hífen simples, sem iniciar ou terminar com hífen)" ;;
+esac
+
+# valida --tools item a item (normaliza espaços; rejeita valores vazios ou desconhecidos)
+TOOLS="$(printf '%s' "$TOOLS" | tr -d '[:space:]')"
 [ -n "$TOOLS" ] || die "--tools não pode ser vazio"
+tools_valid=0
 for t in $(printf '%s' "$TOOLS" | tr ',' ' '); do
   case "$t" in
-    claude|codex|opencode) : ;;
-    *) die "ferramenta desconhecida em --tools: $t (válidas: claude, codex, opencode)" ;;
+    claude|codex|opencode|antigravity) tools_valid=$((tools_valid + 1)) ;;
+    *) die "ferramenta desconhecida em --tools: $t (válidas: claude, codex, opencode, antigravity)" ;;
   esac
 done
+[ "$tools_valid" -gt 0 ] || die "--tools deve conter ao menos uma ferramenta válida (claude, codex, opencode, antigravity)"
 
 has_tool() { case ",$TOOLS," in *,"$1",*) return 0 ;; *) return 1 ;; esac; }
 
@@ -214,6 +242,8 @@ if [ "$SCOPE" = "global" ]; then
   CODEX_AGENTS="$HOME/.codex/agents"
   OPENCODE_CMDS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/command"
   OPENCODE_AGENTS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/agent"
+  ANTIGRAVITY_SKILLS="$HOME/.gemini/config/skills"
+  ANTIGRAVITY_AGENTS="$HOME/.gemini/config/agents"
   CANON_REF="$CANON_DIR"          # caminho absoluto nos adaptadores
 else
   CANON_DIR="$PROJECT_DIR/sdd/prompts"
@@ -223,6 +253,8 @@ else
   CODEX_AGENTS="$PROJECT_DIR/.codex/agents"
   OPENCODE_CMDS="$PROJECT_DIR/.opencode/command"
   OPENCODE_AGENTS="$PROJECT_DIR/.opencode/agent"
+  ANTIGRAVITY_SKILLS="$PROJECT_DIR/.agents/skills"
+  ANTIGRAVITY_AGENTS="$PROJECT_DIR/.agents/agents"
   CANON_REF="sdd/prompts"         # caminho relativo à raiz do repo
 fi
 
@@ -233,34 +265,36 @@ if [ "$UNINSTALL" -eq 1 ]; then
   for name in $PROMPTS; do
     slug="$(skill_slug "$name")"
     # remove também os nomes legados sdd-NN-* de versões anteriores
-    run rm -rf "$CLAUDE_SKILLS/$slug" "$CODEX_SKILLS/$slug" \
-               "$CLAUDE_SKILLS/sdd-$name" "$CODEX_SKILLS/sdd-$name"
+    run rm -rf "$CLAUDE_SKILLS/$slug" "$CODEX_SKILLS/$slug" "$ANTIGRAVITY_SKILLS/$slug" \
+               "$CLAUDE_SKILLS/sdd-$name" "$CODEX_SKILLS/sdd-$name" "$ANTIGRAVITY_SKILLS/sdd-$name"
     run rm -f  "$OPENCODE_CMDS/$slug.md" "$OPENCODE_CMDS/sdd-$name.md"
   done
   for name in $AGENT_STEPS; do
     aname="$(agent_name "$name")"
-    run rm -f "$CLAUDE_AGENTS/$aname.md" "$CODEX_AGENTS/$aname.toml" "$OPENCODE_AGENTS/$aname.md"
+    run rm -f "$CLAUDE_AGENTS/$aname.md" "$CODEX_AGENTS/$aname.toml" \
+              "$OPENCODE_AGENTS/$aname.md" "$ANTIGRAVITY_AGENTS/$aname.md"
     for legado in sdd-auditor-especificacao sdd-revisor-implementacao sdd-qa; do
-      run rm -f "$CLAUDE_AGENTS/$legado.md" "$CODEX_AGENTS/$legado.toml" "$OPENCODE_AGENTS/$legado.md"
+      run rm -f "$CLAUDE_AGENTS/$legado.md" "$CODEX_AGENTS/$legado.toml" \
+                "$OPENCODE_AGENTS/$legado.md" "$ANTIGRAVITY_AGENTS/$legado.md"
     done
   done
   run rm -rf "$CANON_DIR"
   if [ "$DRY_RUN" -eq 0 ]; then
     # limpeza não destrutiva de diretórios que ficaram vazios
-    rmdir "$CLAUDE_SKILLS" "$CODEX_SKILLS" "$OPENCODE_CMDS" \
-          "$CLAUDE_AGENTS" "$CODEX_AGENTS" "$OPENCODE_AGENTS" 2>/dev/null || true
+    rmdir "$CLAUDE_SKILLS" "$CODEX_SKILLS" "$ANTIGRAVITY_SKILLS" "$OPENCODE_CMDS" \
+          "$CLAUDE_AGENTS" "$CODEX_AGENTS" "$OPENCODE_AGENTS" "$ANTIGRAVITY_AGENTS" 2>/dev/null || true
     if [ "$SCOPE" = "global" ]; then
       rmdir "$HOME/.sdd" 2>/dev/null || true
     else
       rmdir "$PROJECT_DIR/sdd/prompts" "$PROJECT_DIR/sdd" 2>/dev/null || true
       strip_agents_block "$PROJECT_DIR/AGENTS.md" || true
-      # remove AGENTS.md se tiver ficado vazio (era só o nosso bloco)
-      if [ -f "$PROJECT_DIR/AGENTS.md" ] && ! grep -q '[^[:space:]]' "$PROJECT_DIR/AGENTS.md"; then
+      # remove AGENTS.md se tiver ficado vazio e não for symlink (era só o nosso bloco)
+      if [ -f "$PROJECT_DIR/AGENTS.md" ] && [ ! -L "$PROJECT_DIR/AGENTS.md" ] && ! grep -q '[^[:space:]]' "$PROJECT_DIR/AGENTS.md"; then
         rm -f "$PROJECT_DIR/AGENTS.md"
       fi
     fi
   fi
-  ok "Removido. Dados do processo (sdd/contratos, sdd/incrementos, sdd/historico) foram preservados."
+  note_done "removido (dados do processo preservados: sdd/contexto-projeto.md, sdd/discovery, sdd/contratos, sdd/incrementos, sdd/historico)"
   exit 0
 fi
 
@@ -273,18 +307,20 @@ TMP_DIR=""
 cleanup() {
   [ -z "${TMP_DIR:-}" ] || rm -rf "$TMP_DIR"
   [ -z "${TMP_BLOCK:-}" ] || rm -f "$TMP_BLOCK"
+  [ -z "${TMP_AGENTS:-}" ] || rm -f "$TMP_AGENTS"
 }
 trap cleanup EXIT
 
-src_is_complete() { # todos os prompts + _comum.md presentes?
+src_is_complete() { # todos os prompts obrigatórios (00-10) + _comum.md presentes?
   local d="$1" name
   [ -f "$d/_comum.md" ] || return 1
-  for name in $PROMPTS; do
+  for name in $PROMPTS_REQUIRED; do
     [ -f "$d/$name.md" ] || return 1
   done
 }
 
-if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+if [ "$REF_EXPLICIT" -eq 0 ] && [ "$REPO_EXPLICIT" -eq 0 ] \
+   && [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   if src_is_complete "$script_dir"; then
     SRC_DIR="$script_dir"
@@ -305,33 +341,57 @@ if [ -z "$SRC_DIR" ]; then
   [ -n "$SRC_DIR" ] && src_is_complete "$SRC_DIR" || die "tarball inesperado: prompts do template não encontrados"
 fi
 
+# filtra prompts realmente presentes na fonte (mantém --ref compatível com tags antigas)
+INACTIVE_PROMPTS=""
+for name in $PROMPTS; do
+  if [ -f "$SRC_DIR/$name.md" ]; then
+    ACTIVE_PROMPTS="${ACTIVE_PROMPTS:+$ACTIVE_PROMPTS }$name"
+  else
+    INACTIVE_PROMPTS="${INACTIVE_PROMPTS:+$INACTIVE_PROMPTS }$name"
+  fi
+done
+set -- $ACTIVE_PROMPTS; ACTIVE_COUNT=$#
+set -- $AGENT_STEPS; AGENT_COUNT=$#
+HAS_CONTEXTO=0
+grep -q 'contexto-projeto\.md' "$SRC_DIR/05-instalar-rules-skills.md" 2>/dev/null && HAS_CONTEXTO=1
+
 # --------------------------------------------------- 1. prompts canônicos
 
 info "Instalando prompts canônicos em $CANON_DIR"
 run mkdir -p "$CANON_DIR"
-for name in $PROMPTS; do
+for name in $ACTIVE_PROMPTS; do
   run cp "$SRC_DIR/$name.md" "$CANON_DIR/$name.md"
+done
+# remove prompts/adaptadores órfãos em todas as ferramentas ao fazer downgrade para refs antigas
+for name in $INACTIVE_PROMPTS; do
+  slug="$(skill_slug "$name")"
+  [ -e "$CANON_DIR/$name.md" ] && run rm -f "$CANON_DIR/$name.md"
+  [ -e "$CLAUDE_SKILLS/$slug" ] && run rm -rf "$CLAUDE_SKILLS/$slug"
+  [ -e "$CODEX_SKILLS/$slug" ] && run rm -rf "$CODEX_SKILLS/$slug"
+  [ -e "$ANTIGRAVITY_SKILLS/$slug" ] && run rm -rf "$ANTIGRAVITY_SKILLS/$slug"
+  [ -e "$OPENCODE_CMDS/$slug.md" ] && run rm -f "$OPENCODE_CMDS/$slug.md"
 done
 run cp "$SRC_DIR/_comum.md" "$CANON_DIR/_comum.md"
 if [ -f "$SRC_DIR/docs/guia-para-leigos.md" ]; then
   run mkdir -p "$CANON_DIR/docs"
   run cp "$SRC_DIR/docs/guia-para-leigos.md" "$CANON_DIR/docs/guia-para-leigos.md"
 fi
-note_done "prompts canônicos (00–10 + _comum.md)"
+note_done "prompts canônicos ($ACTIVE_COUNT etapas + _comum.md)"
 
 # --------------------------------------------------- 2. adaptadores por ferramenta
 
-adapter_body() { # adapter_body <arquivo.md>  — corpo comum dos adaptadores
-  local file="$1"
+adapter_body() { # adapter_body <name> [args_text] — corpo comum dos adaptadores
+  local name="$1" args_text="${2:-\$ARGUMENTS}" arg_desc="slug do incremento, contexto, caminhos"
+  [ "$name" = "discovery-requisitos" ] && arg_desc="tema, transcrição, notas ou caminho do arquivo"
   cat <<EOF
 Execute uma etapa do fluxo SDD (Spec-Driven Development).
 
 1. Leia as regras compartilhadas em \`$CANON_REF/_comum.md\`.
-2. Leia o prompt canônico em \`$CANON_REF/$file\` e siga-o à risca.
-3. Considere os argumentos do usuário abaixo (slug do incremento, contexto,
-   caminhos); se nenhum for dado e a etapa exigir, pergunte.
+2. Leia o prompt canônico em \`$CANON_REF/$name.md\` e siga-o à risca.
+3. Considere os argumentos do usuário abaixo ($arg_desc); se nenhum for dado e
+   a etapa exigir, pergunte.
 
-Argumentos do usuário: \$ARGUMENTS
+Argumentos do usuário: $args_text
 EOF
 }
 
@@ -349,10 +409,62 @@ em contexto isolado, sem herdar o viés da sessão que implementou.
 EOF
 }
 
+isolated_skill_body() { # isolated_skill_body <name> — skills 04/07/08 para Codex/Antigravity (subagente isolado)
+  local name="$1" aname codex_ref
+  aname="$(agent_name "$name")"
+  codex_ref=".codex/agents/$aname.toml"
+  [ "$SCOPE" = "global" ] && codex_ref="~/.codex/agents/$aname.toml"
+  cat <<EOF
+Execute uma etapa de verificação do fluxo SDD (Spec-Driven Development).
+
+Esta etapa deve rodar em **contexto isolado**, sem herdar o viés da sessão que
+especificou ou implementou:
+- Delegue ao subagente registrado \`$aname\` (\`invoke_subagent\` no Antigravity;
+  subagent \`$aname\` em \`$codex_ref\` no Codex).
+- Passe ao subagente **apenas os argumentos literais do usuário e o slug** —
+  nenhum resumo, justificativa ou opinião da sessão atual.
+- Se subagentes não estiverem disponíveis no ambiente atual, execute esta etapa
+  na sessão atual e registre no topo do relatório:
+  \`Isolamento: não aplicado ([motivo])\`.
+
+No contexto isolado:
+1. Leia as regras compartilhadas em \`$CANON_REF/_comum.md\`.
+2. Leia o prompt canônico em \`$CANON_REF/$name.md\` e execute-o à risca.
+3. Considere os argumentos do usuário abaixo (slug do incremento, contexto,
+   caminhos); se faltar informação essencial, registre a lacuna no resultado em
+   vez de supor.
+4. Devolva exatamente os artefatos e relatórios exigidos pelo prompt canônico.
+
+Argumentos do usuário: o texto que acompanha a invocação desta skill na mensagem do usuário.
+EOF
+}
+
+write_standard_skills() { # write_standard_skills <dest_dir> — formato SKILL.md (Codex e Antigravity)
+  local dest="$1" name desc slug body
+  local args_text="o texto que acompanha a invocação desta skill na mensagem do usuário."
+  for name in $ACTIVE_PROMPTS; do
+    desc="$(step_desc "$name")"
+    slug="$(skill_slug "$name")"
+    if is_agent_step "$name"; then
+      body="$(isolated_skill_body "$name")"
+    else
+      body="$(adapter_body "$name" "$args_text")"
+    fi
+    write_file "$dest/$slug/SKILL.md" <<EOF
+---
+name: $slug
+description: "$desc. Use somente quando o usuário invocar explicitamente esta etapa do fluxo SDD."
+---
+
+$body
+EOF
+  done
+}
+
 install_claude() {
   info "Claude Code: skills em $CLAUDE_SKILLS + agents em $CLAUDE_AGENTS"
-  local name desc aname extra slug
-  for name in $PROMPTS; do
+  local name desc aname extra slug arg_hint
+  for name in $ACTIVE_PROMPTS; do
     desc="$(step_desc "$name")"
     slug="$(skill_slug "$name")"
     extra=""
@@ -369,35 +481,26 @@ description: "$(agent_desc "$name"). Use quando a etapa exigir avaliação em co
 $(agent_body "$name")
 EOF
     fi
+    arg_hint="[feature] [contexto]"
+    [ "$name" = "discovery-requisitos" ] && arg_hint="[tema] [transcrição ou caminho]"
     write_file "$CLAUDE_SKILLS/$slug/SKILL.md" <<EOF
 ---
 description: "$desc"
-argument-hint: "[feature] [contexto]"
+argument-hint: "$arg_hint"
 disable-model-invocation: true
 ${extra:+$extra
 }---
 
-$(adapter_body "$name.md")
+$(adapter_body "$name")
 EOF
   done
-  note_done "claude: 11 skills + 3 agents (04/07/08 rodam isolados via fork; reinicie a sessão na primeira instalação)"
+  note_done "claude: $ACTIVE_COUNT skills + $AGENT_COUNT agents (04/07/08 rodam isolados via fork; reinicie a sessão na primeira instalação)"
 }
 
 install_codex() {
   info "Codex: skills em $CODEX_SKILLS + agents em $CODEX_AGENTS"
-  local name desc slug aname
-  for name in $PROMPTS; do
-    desc="$(step_desc "$name")"
-    slug="$(skill_slug "$name")"
-    write_file "$CODEX_SKILLS/$slug/SKILL.md" <<EOF
----
-name: $slug
-description: "$desc. Use somente quando o usuário invocar explicitamente esta etapa do fluxo SDD."
----
-
-$(adapter_body "$name.md")
-EOF
-  done
+  local name aname
+  write_standard_skills "$CODEX_SKILLS"
   for name in $AGENT_STEPS; do
     aname="$(agent_name "$name")"
     write_file "$CODEX_AGENTS/$aname.toml" <<EOF
@@ -408,13 +511,48 @@ $(agent_body "$name")
 """
 EOF
   done
-  note_done "codex: 11 skills + 3 agents (invoque com \$$PREFIX-... ou menu /skills; reinicie o Codex)"
+  note_done "codex: $ACTIVE_COUNT skills + $AGENT_COUNT agents (invoque com \$$PREFIX-... ou menu /skills; reinicie o Codex)"
+}
+
+install_antigravity() {
+  info "Antigravity: skills em $ANTIGRAVITY_SKILLS + agents em $ANTIGRAVITY_AGENTS"
+  local name aname extra_tools
+  for name in $AGENT_STEPS; do
+    aname="$(agent_name "$name")"
+    extra_tools=""
+    [ "$name" = "08-executar-qa" ] && extra_tools="  - manage_task"
+    write_file "$ANTIGRAVITY_AGENTS/$aname.md" <<EOF
+---
+name: $aname
+description: "$(agent_desc "$name")"
+tools:
+  - read_file
+  - write_file
+  - edit_file
+  - run_command
+${extra_tools:+$extra_tools
+}  - send_message
+subagent: true
+mainAgent: false
+model: inherit
+commandExecutionPolicy: sandbox
+---
+
+$(agent_body "$name")
+EOF
+  done
+  if [ "$ANTIGRAVITY_SKILLS" = "$CODEX_SKILLS" ] && has_tool codex; then
+    note_done "antigravity: $ACTIVE_COUNT skills (compartilhadas em $ANTIGRAVITY_SKILLS) + $AGENT_COUNT agents em $ANTIGRAVITY_AGENTS"
+    return 0
+  fi
+  write_standard_skills "$ANTIGRAVITY_SKILLS"
+  note_done "antigravity: $ACTIVE_COUNT skills + $AGENT_COUNT agents (04/07/08 delegam via invoke_subagent)"
 }
 
 install_opencode() {
   info "OpenCode: commands em $OPENCODE_CMDS + agents em $OPENCODE_AGENTS"
   local name desc aname extra slug
-  for name in $PROMPTS; do
+  for name in $ACTIVE_PROMPTS; do
     desc="$(step_desc "$name")"
     slug="$(skill_slug "$name")"
     extra=""
@@ -437,15 +575,16 @@ description: "$desc"
 ${extra:+$extra
 }---
 
-$(adapter_body "$name.md")
+$(adapter_body "$name")
 EOF
   done
-  note_done "opencode: 11 commands + 3 agents (04/07/08 rodam como subtask do agent; @$PREFIX-... também funciona)"
+  note_done "opencode: $ACTIVE_COUNT commands + $AGENT_COUNT agents (04/07/08 rodam como subtask do agent; @$PREFIX-... também funciona)"
 }
 
-has_tool claude   && install_claude
-has_tool codex    && install_codex
-has_tool opencode && install_opencode
+has_tool claude      && install_claude
+has_tool codex       && install_codex
+has_tool opencode    && install_opencode
+has_tool antigravity && install_antigravity
 
 # --------------------------------------------------- 3. scaffold do projeto
 
@@ -468,24 +607,48 @@ if [ "$SCOPE" = "project" ]; then
     printf '\033[2m[dry-run]\033[0m atualizaria bloco SDD em %s\n' "$agents_file"
   else
     TMP_BLOCK="$(mktemp)"
+    contexto_line=""
+    [ "$HAS_CONTEXTO" -eq 1 ] && contexto_line="- Contexto de domínio e restrições do projeto (quando existir): \`sdd/contexto-projeto.md\`."
+    discovery_line=""
+    [ -f "$SRC_DIR/discovery-requisitos.md" ] && discovery_line="- Discovery opcional (transcrições/briefings extensos): \`sdd/prompts/discovery-requisitos.md\` (\`$PREFIX-discovery\`)."
     cat >"$TMP_BLOCK" <<EOF
 $MARKER_BEGIN
 Este projeto usa o fluxo SDD (Spec-Driven Development).
 
 - Regras compartilhadas: \`sdd/prompts/_comum.md\` (leitura obrigatória).
-- Etapas do fluxo: \`sdd/prompts/00-*.md\` … \`10-*.md\`, instaladas como
-  skills/commands \`$PREFIX-*\` em Claude Code, Codex e OpenCode.
+${contexto_line:+$contexto_line
+}${discovery_line:+$discovery_line
+}- Etapas do fluxo: \`sdd/prompts/00-*.md\` … \`10-*.md\`, instaladas como
+  skills/commands \`$PREFIX-*\` nas ferramentas selecionadas (\`$TOOLS\`).
 - Verdade do comportamento do sistema: \`sdd/contratos/\` (contratos vivos).
 - Não altere \`sdd/contratos/\` fora do fechamento (etapa 10).
 $MARKER_END
 EOF
     if strip_agents_block "$agents_file"; then
       if [ -f "$agents_file" ] && grep -q '[^[:space:]]' "$agents_file"; then
-        { cat "$agents_file"; echo; cat "$TMP_BLOCK"; } >"$agents_file.tmp" && mv "$agents_file.tmp" "$agents_file"
+        TMP_AGENTS="$(mktemp)"
+        {
+          awk '
+            { lines[NR]=$0 }
+            /[^[:space:]]/ { last=NR }
+            END { for (i=1; i<=last; i++) print lines[i] }' "$agents_file"
+          echo
+          cat "$TMP_BLOCK"
+        } >"$TMP_AGENTS"
+        if cat "$TMP_AGENTS" >"$agents_file"; then
+          rm -f "$TMP_AGENTS"; TMP_AGENTS=""
+          ok "AGENTS.md com bloco SDD (idempotente)"
+        else
+          rm -f "$TMP_AGENTS"; TMP_AGENTS=""
+          warn "não foi possível escrever o bloco SDD em $agents_file"
+        fi
       else
-        cat "$TMP_BLOCK" >"$agents_file"
+        if cat "$TMP_BLOCK" >"$agents_file"; then
+          ok "AGENTS.md com bloco SDD (idempotente)"
+        else
+          warn "não foi possível escrever o bloco SDD em $agents_file"
+        fi
       fi
-      ok "AGENTS.md com bloco SDD (idempotente)"
     else
       warn "bloco SDD não foi escrito no AGENTS.md (marcadores corrompidos); corrija manualmente"
     fi
@@ -577,11 +740,21 @@ fi
 echo
 info "Instalação concluída (escopo: $SCOPE)"
 echo "  prompts canônicos : $CANON_DIR"
-has_tool claude   && echo "  claude code       : $CLAUDE_SKILLS/$PREFIX-* + agents $CLAUDE_AGENTS/$PREFIX-*"
-has_tool codex    && echo "  codex             : $CODEX_SKILLS/$PREFIX-* + agents $CODEX_AGENTS/$PREFIX-*.toml (reinicie o Codex)"
-has_tool opencode && echo "  opencode          : $OPENCODE_CMDS/$PREFIX-*.md + agents $OPENCODE_AGENTS/$PREFIX-*.md"
+has_tool claude      && echo "  claude code       : $CLAUDE_SKILLS/$PREFIX-* + agents $CLAUDE_AGENTS/$PREFIX-*"
+has_tool codex       && echo "  codex             : $CODEX_SKILLS/$PREFIX-* + agents $CODEX_AGENTS/$PREFIX-*.toml (reinicie o Codex)"
+has_tool opencode    && echo "  opencode          : $OPENCODE_CMDS/$PREFIX-*.md + agents $OPENCODE_AGENTS/$PREFIX-*.md"
+has_tool antigravity && echo "  antigravity       : $ANTIGRAVITY_SKILLS/$PREFIX-* + agents $ANTIGRAVITY_AGENTS/$PREFIX-*.md"
 echo "  agents isolados   : $PREFIX-auditor-especificacao, $PREFIX-revisor-implementacao, $PREFIX-qa"
-[ "$SCOPE" = "project" ] && echo "  projeto           : sdd/{contratos,incrementos,historico} + .compozy/"
+if [ "$SCOPE" = "project" ]; then
+  echo "  projeto           : sdd/{contratos,incrementos,historico} + .compozy/"
+  if [ "$HAS_CONTEXTO" -eq 1 ] && [ -f "$SRC_DIR/discovery-requisitos.md" ]; then
+    echo "  sob demanda       : sdd/contexto-projeto.md ($PREFIX-instalar-rules-skills) e sdd/discovery/ ($PREFIX-discovery)"
+  elif [ "$HAS_CONTEXTO" -eq 1 ]; then
+    echo "  sob demanda       : sdd/contexto-projeto.md ($PREFIX-instalar-rules-skills)"
+  elif [ -f "$SRC_DIR/discovery-requisitos.md" ]; then
+    echo "  sob demanda       : sdd/discovery/ ($PREFIX-discovery)"
+  fi
+fi
 echo
 first_hint=""
 has_tool claude   && first_hint="/$PREFIX-iniciar-incremento (Claude Code)"
@@ -592,6 +765,10 @@ fi
 if has_tool codex; then
   [ -n "$first_hint" ] && first_hint="$first_hint, "
   first_hint="${first_hint}\$$PREFIX-iniciar-incremento (Codex)"
+fi
+if has_tool antigravity; then
+  [ -n "$first_hint" ] && first_hint="$first_hint, "
+  first_hint="${first_hint}/$PREFIX-iniciar-incremento (Antigravity)"
 fi
 echo "Comece com: $first_hint"
 echo "Novo no SDD? Leia $CANON_DIR/docs/guia-para-leigos.md"

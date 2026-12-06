@@ -55,6 +55,19 @@ UI inacessível ao agente, dependência externa indisponível), registre limita�
 objetiva no relatório — motivo e o que seria necessário — e marque o cenário
 como NAO_VERIFICADO (nunca como PASSOU).
 
+Cenários `@MANUAL-ONLY` (humano no loop): como o QA roda em agent isolado e não
+executa validações puramente humanas, gere no relatório um **roteiro objetivo de
+verificação manual** (pré-condição, passos e resultado esperado) e solicite ao
+usuário a evidência (responsável, data, passos executados e resultado). Enquanto
+essa evidência não for fornecida, marque o cenário como `NAO_VERIFICADO` com
+status de **pendência de validação manual** — isso impede `Status: APROVADO`,
+mas **não** abre bug em `bugs.md` nem aciona `09-corrigir-bugs.md` (não há
+defeito de código). Para fechar o QA, o usuário reinvoca `08-executar-qa.md`
+(skill `<prefixo>-executar-qa [feature]`) informando a evidência manual, que é
+registrada na seção correspondente e na coluna `Evidência` antes de atualizar o
+status para `APROVADO` (os cenários automatizados só precisam ser reexecutados
+se o código mudou desde o relatório anterior).
+
 ## Template do relatório
 
 ```markdown
@@ -64,6 +77,7 @@ como NAO_VERIFICADO (nunca como PASSOU).
 
 - Data:
 - Status: APROVADO / REPROVADO
+- Motivo (se REPROVADO): defeito | pendência manual
 - Cenários verificados:
 - Bugs encontrados:
 
@@ -78,6 +92,12 @@ como NAO_VERIFICADO (nunca como PASSOU).
 | Comportamento | Cenário | Fluxo | Resultado | Evidência |
 | --- | --- | --- | --- | --- |
 | [Comportamento] | SCN-XXX | | PASSOU/FALHOU/NAO_VERIFICADO | |
+
+## Validação manual (`@MANUAL-ONLY`, se houver)
+
+[Omitir se não houver cenário `@MANUAL-ONLY`. Quando houver, registre o roteiro
+(pré-condição, passos, resultado esperado) e, ao receber do usuário, a evidência
+(responsável, data, passos executados e resultado).]
 
 ## Impactos contratuais
 
@@ -127,14 +147,17 @@ como NAO_VERIFICADO (nunca como PASSOU).
 
 ## Critérios de aprovação
 
-QA só aprova quando todos os `SCN-*` aplicáveis passaram, impactos contratuais foram
+QA só aprova quando todos os `SCN-*` aplicáveis passaram (incluindo evidência
+manual obrigatória para cenários `@MANUAL-ONLY`), impactos contratuais foram
 validados como comportamento observável, backend/frontend e contratos entre
 camadas aplicáveis foram exercitados, gates relevantes estão verdes, não há bug
 bloqueante, e segurança/acessibilidade/performance aplicáveis foram verificadas.
 
 ## Roteamento
 
-Se o Status for REPROVADO, registre os bugs em `bugs.md` e acione
-`09-corrigir-bugs.md`. Após as correções, re-execute este QA para os cenários
-reprovados e gere novo relatório. O incremento só segue para
+Se o Status for REPROVADO por defeito/bug encontrado, registre os bugs em
+`bugs.md` e acione `09-corrigir-bugs.md`. Após as correções, re-execute este QA
+para os cenários reprovados e gere novo relatório. Se o bloqueio for apenas
+pendência de evidência humana de cenário `@MANUAL-ONLY`, aguarde a evidência do
+usuário e atualize o relatório sem acionar o `09`. O incremento só segue para
 `10-consolidar-contrato-vivo.md` com QA APROVADO.

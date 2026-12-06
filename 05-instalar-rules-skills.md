@@ -25,14 +25,18 @@ Escolha um:
 Bootstrap do projeto:
 
 ```text
+sdd/contexto-projeto.md              (se existir)
 sdd/contratos/                       (se existir)
 README/scripts/manifests do projeto  (stack e comandos reais)
 estrutura de diretórios do repositório
 ```
 
-Atualização por incremento — leia também:
+Atualização por incremento — leia também (para incremento já consolidado, leia
+os equivalentes em `sdd/historico/YYYY-MM-DD-[feature]/` e `compozy-tasks/`):
 
 ```text
+sdd/contexto-projeto.md              (se existir)
+sdd/discovery/...                    (se referenciado no brief)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
 sdd/incrementos/[feature]/execucao.md
@@ -56,6 +60,7 @@ Crie ou atualize, conforme o projeto:
 ```text
 AGENTS.md
 CLAUDE.md
+sdd/contexto-projeto.md
 .claude/rules/
 .claude/skills/
 .mcp.json
@@ -78,7 +83,8 @@ Inclua:
 - descrição curta do projeto;
 - stack e comandos reais;
 - Definition of Done;
-- estrutura SDD canônica: `sdd/contratos`, `sdd/incrementos`, `sdd/historico`;
+- estrutura SDD canônica: `sdd/contexto-projeto.md`, `sdd/discovery`,
+  `sdd/contratos`, `sdd/incrementos`, `sdd/historico`;
 - estrutura Compozy canônica;
 - regra de precedência entre contrato vivo, impacto contratual e task executável;
 - mapa de backend, frontend, contratos compartilhados e comandos de teste por
@@ -93,12 +99,61 @@ compozy tasks run [feature] --ide codex --stream
 
 - regras de idioma/documentação;
 - regras de segurança e segredos;
-- regra de leitura obrigatória de `_prd.md`, `_techspec.md`, `INDEX.md`,
-  `task_NN.md`, `.feature`, `sdd/incrementos/[feature]` e contratos vivos relacionados;
+- regra de leitura obrigatória de `sdd/contexto-projeto.md` (quando existir),
+  `_prd.md`, `_techspec.md`, `INDEX.md`, `task_NN.md`, `.feature`,
+  `sdd/incrementos/[feature]` e contratos vivos relacionados;
 - política de fechamento: só `10-consolidar-contrato-vivo.md` consolida impactos em
   `sdd/contratos/`;
 - política de git (frase canônica de `_comum.md`): "Sem commit, push ou PR
   sem autorização explícita do usuário."
+
+## Template de `sdd/contexto-projeto.md`
+
+Este arquivo registra **"o que o modelo não sabe"** a partir de um pedido
+isolado — memória persistente de domínio e restrições incluída no contexto
+canônico do fluxo SDD (especialmente relevante em `discovery` e `00`–`04`). Este
+passo (`05`) é o **escritor único** do arquivo: no bootstrap, preencha apenas o
+que for verificável no repositório e marque o restante com o marcador canônico
+`[A CONFIRMAR]` (nunca invente SLAs, compliance ou restrições contratuais). No
+modo atualização por incremento, incorpore novas restrições e as `Sugestões para
+sdd/contexto-projeto.md` registradas em discovery, PRD ou TechSpec.
+
+```markdown
+# Contexto do Projeto
+
+## Domínio e propósito
+
+[Setor, objetivo do produto e contexto de negócio em 2 a 4 linhas.]
+
+## Perfis e papéis válidos de usuário
+
+[Lista fechada de papéis aceitos em PRDs e Gherkin — evita "usuário" genérico.]
+
+- [Papel 1] — [responsabilidade]
+- [Papel 2] — [responsabilidade]
+
+## Sistemas legados e limitações de arquitetura interna
+
+- [Restrição conhecida — ex.: limite de payload, serviço sem API, janela de batch — ou "Nenhuma registrada"]
+
+## Integradores e dependências externas
+
+| Sistema / API | Autenticação | Rate limit | SLA conhecido | Observações |
+| --- | --- | --- | --- | --- |
+| [nome ou "Nenhum"] | | | | |
+
+## Compliance, auditoria e privacidade
+
+- [Regulações aplicáveis — ex.: LGPD para dados pessoais/localização/comportamento, SOC 2, ISO 27001 — ou `[A CONFIRMAR]`]
+
+## Restrições contratuais e marcos críticos
+
+- [Restrições de fornecedores, contratos ou prazos críticos de release — ou "Nenhuma registrada"]
+
+## Glossário do domínio
+
+- **[Termo]:** [significado exato no projeto — ex.: `"em tempo real"` = a confirmar por feature]
+```
 
 ## Rules recomendadas
 
@@ -170,12 +225,12 @@ prefira Context7 se disponível. Nunca grave segredos em `.mcp.json`; use env va
 
 ## Checklist
 
-- [ ] AGENTS.md/CLAUDE.md apontam para `.compozy/tasks/[feature]`.
-- [ ] AGENTS.md/CLAUDE.md explicam `sdd/contratos`, `sdd/incrementos` e `sdd/historico`.
+- [ ] AGENTS.md/CLAUDE.md apontam para `.compozy/tasks/[feature]` e `sdd/contexto-projeto.md`.
+- [ ] AGENTS.md/CLAUDE.md explicam `sdd/contexto-projeto.md`, `sdd/discovery`, `sdd/contratos`, `sdd/incrementos` e `sdd/historico`.
+- [ ] `sdd/contexto-projeto.md` criado ou atualizado sem inventar SLAs, compliance ou contratos (`[A CONFIRMAR]` no que faltar).
 - [ ] Rules impedem atualização direta de `sdd/contratos/` antes do fechamento.
 - [ ] Rules citam `task_NN.md` e frontmatter Compozy.
 - [ ] Governança orienta tasks backend/frontend e validação de contratos quando aplicável.
 - [ ] Skills têm instruções executáveis e curtas.
 - [ ] Nenhum segredo foi escrito.
-- [ ] No modo atualização por incremento: `compozy tasks validate --name [feature]`
-      permanece verde (não se aplica ao bootstrap).
+- [ ] No modo atualização por incremento ativo (ainda em `.compozy/tasks/[feature]`): `compozy tasks validate --name [feature]` permanece verde (não se aplica ao bootstrap nem a incremento já arquivado em `sdd/historico/`).

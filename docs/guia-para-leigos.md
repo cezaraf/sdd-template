@@ -18,15 +18,18 @@ permanente**. O registro permanente é o contrato vivo: um manual oficial do
 sistema, sempre atualizado, que pessoas e agentes leem antes de mexer em
 qualquer coisa.
 
-## As quatro pastas
+## Onde tudo fica
 
-Tudo se organiza em quatro lugares, cada um respondendo a uma pergunta:
+O fluxo se apoia em quatro pastas principais (mais dois recursos opcionais de
+contexto e discovery):
 
 ```text
-sdd/contratos/    → o que o sistema faz HOJE (o manual oficial)
-sdd/incrementos/  → o que estamos entregando AGORA
-.compozy/tasks/   → o que o agente EXECUTA (planos, tasks, testes)
-sdd/historico/    → o que JÁ FOI entregue (arquivo morto, nunca apagado)
+sdd/contexto-projeto.md → glossário, papéis, legado, SLAs e compliance (opcional, via passo 05)
+sdd/discovery/          → análises pré-00 de reuniões/briefings extensos (opcional)
+sdd/contratos/          → o que o sistema faz HOJE (o manual oficial)
+sdd/incrementos/        → o que estamos entregando AGORA
+.compozy/tasks/         → o que o agente EXECUTA (planos, tasks, testes)
+sdd/historico/          → o que JÁ FOI entregue (arquivo morto, nunca apagado)
 ```
 
 ## Os documentos e suas analogias
@@ -50,7 +53,14 @@ oficial — assim o manual nunca fica para trás.
 
 ## Uma entrega do começo ao fim
 
-Imagine o pedido: *"quero filtrar tarefas por status"*.
+Antes do primeiro incremento de um projeto novo, recomenda-se rodar o **passo
+05 (governança local em modo bootstrap)** uma única vez para criar `AGENTS.md`
+e `sdd/contexto-projeto.md` (papéis válidos, glossário e restrições conhecidas).
+Se o pedido vier de uma reunião longa com vários assuntos, o **Discovery
+(opcional, pré-00)** ajuda a fatiar em incrementos candidatos.
+
+Para um pedido direto — imagine *"quero filtrar tarefas por status"* — o fluxo
+segue assim:
 
 1. **Triagem (passo 00)** — Você registra o pedido e o processo classifica o
    tamanho: mudança local e de baixo risco → trilha `small`; produto novo com
@@ -66,9 +76,10 @@ Imagine o pedido: *"quero filtrar tarefas por status"*.
    endpoints e dados mudam, e quais decisões técnicas valem para todos.
 
 4. **Tasks e cenários (passo 03)** — O trabalho vira ordens de serviço
-   pequenas, cada uma com cenários de comportamento observável ("DADO que
-   existem tarefas abertas e concluídas, QUANDO filtro por abertas, ENTÃO vejo
-   apenas abertas") e a proposta de alteração do manual.
+   pequenas, cada uma com cenários de comportamento verificável ("DADO que
+   existem 2 tarefas abertas e 1 concluída, QUANDO o responsável pelo projeto
+   filtra por abertas, ENTÃO a listagem exibe exatamente as 2 tarefas abertas",
+   além de casos de borda) e a proposta de alteração do manual.
 
 5. **Auditoria (passo 04)** — Antes de escrever código, alguém confere se a
    especificação fecha: requisitos rastreáveis, cenários testáveis, nada

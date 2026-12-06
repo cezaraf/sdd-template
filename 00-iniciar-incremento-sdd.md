@@ -17,12 +17,16 @@ TechSpec, impactos contratuais, tasks, review, QA, bugfix e fechamento); o PRD
 Receba do usuário:
 
 - nome ou slug da feature (`[feature]`, em kebab-case);
-- descrição inicial do problema, oportunidade ou bug;
+- descrição inicial do problema, oportunidade ou bug (ou caminho para um
+  documento de `sdd/discovery/`);
 - contexto de produto, técnico e restrições conhecidas;
 - urgência, risco, usuários afetados e superfície esperada: UI, API, CLI, job,
   dados, integração ou documentação.
 
 Se o slug não for fornecido, proponha um slug em kebab-case antes de salvar.
+Se a entrada for uma transcrição longa ou briefing de múltiplos stakeholders
+que claramente gera vários incrementos, sugira rodar antes
+`discovery-requisitos.md` (skill `<prefixo>-discovery`) para fatiar o escopo.
 
 ## Saídas obrigatórias
 
@@ -48,9 +52,12 @@ sdd/incrementos/[feature]/impacto-contratual/
   regras, métricas, UX e escopo pertencem ao PRD; rastreamento operacional
   (rigor vigente, caminhos, status) pertence a `incremento.yaml` e `execucao.md`.
 - NÃO classifique como `small` se houver contrato público, migração, segurança,
-  privacidade, billing, permissão, dados sensíveis, feature full-stack ambígua,
-  risco operacional alto ou impacto cross-team.
-- Use `sdd/contratos/` como fonte de comportamento atual quando existir.
+  privacidade, compliance/LGPD (dados pessoais, localização ou comportamento de
+  usuário), billing, permissão, dados sensíveis, integração externa sem
+  SLA/rate limit confirmado, feature full-stack ambígua, confiança `Baixa` na
+  triagem, risco operacional alto ou impacto cross-team.
+- Use `sdd/contexto-projeto.md` (quando existir) e `sdd/contratos/` como fontes
+  de contexto e comportamento atual.
 - Se a entrega alterar comportamento ainda sem contrato vivo, registre isso como
   lacuna e planeje `Comportamentos novos`.
 
@@ -75,16 +82,22 @@ Escolha uma:
 | `medium` | 00 → 01 → 02 → 03 → 04 → 06 → 07 → 08 → 10; 09 quando houver bug.                                        |
 | `large`  | Fluxo completo 00 → 10.                                                                                  |
 
-Nota: `05-instalar-rules-skills.md` é setup de governança do projeto: roda uma
-vez por projeto (ou quando a governança mudar), não a cada incremento.
+Nota: `05-instalar-rules-skills.md` é setup de governança do projeto (incluindo
+`sdd/contexto-projeto.md`): recomenda-se rodar em modo **bootstrap antes do
+primeiro incremento** e atualizar somente quando a governança ou o contexto do
+projeto mudarem.
 
 ## Fluxo
 
-1. Leia a solicitação do usuário.
-2. Consulte `sdd/contratos/` se já existir comportamento relacionado.
+1. Leia a solicitação do usuário (e eventual documento de `sdd/discovery/`).
+2. Consulte `sdd/contexto-projeto.md` e `sdd/contratos/` quando existirem; se
+   `sdd/contexto-projeto.md` não existir, recomende rodar
+   `05-instalar-rules-skills.md` em modo bootstrap (sem bloquear a triagem).
 3. Faça perguntas objetivas somente se a classificação de rigor, escopo ou risco
    não puder ser decidida com segurança.
-4. Escolha `small`, `medium` ou `large` e justifique em uma frase.
+4. Escolha `small`, `medium` ou `large` e justifique em uma frase (qualquer
+   rigor sugerido em `sdd/discovery/` é apenas indicativo — a decisão é desta
+   etapa).
 5. Crie `sdd/incrementos/[feature]/incremento.yaml`.
 6. Crie `sdd/incrementos/[feature]/brief.md`.
 7. Informe os próximos prompts conforme o Mapa de rota por trilha.
@@ -137,16 +150,19 @@ critérios de sucesso, UX ou fora de escopo detalhado.]
 
 ## Leitura de contexto na triagem
 
+- Contexto do projeto: [`sdd/contexto-projeto.md` ou "Não existe"]
 - Contratos vivos consultados: [sdd/contratos/... ou "Nenhum contrato existente relacionado"]
-- Evidências lidas: [arquivos, links, logs, telas ou "Somente solicitação inicial"]
+- Evidências lidas: [arquivos, `sdd/discovery/...`, links, logs, telas ou "Somente solicitação inicial"]
 - Lacunas conhecidas no contrato vivo: [se houver]
 
 ## Capacidades candidatas (hipótese da triagem)
 
-- [dominio]: NOVO / ALTERADO / REMOVIDO
+- [dominio]: NOVO / ALTERADO / REMOVIDO — Confiança: Alta / Média / Baixa
 
-[A lista confirmada vive no PRD, seção "Impacto no contrato vivo"; o detalhe
-vive em `impacto-contratual/`. Não sincronize esta hipótese depois.]
+[Domínios com confiança Baixa exigem pergunta correspondente em "Perguntas para
+o PRD responder". A lista confirmada vive no PRD, seção "Impacto no contrato
+vivo"; o detalhe vive em `impacto-contratual/`. Não sincronize esta hipótese
+depois.]
 
 ## Perguntas para o PRD responder
 
@@ -169,7 +185,8 @@ em `incremento.yaml` — não os liste no brief.
 - [ ] `brief.md` criado.
 - [ ] Trilha de rigor escolhida e justificada.
 - [ ] Superfície esperada registrada.
-- [ ] Capacidades candidatas listadas como hipótese.
+- [ ] `sdd/contexto-projeto.md` e `sdd/contratos/` consultados (ou ausência registrada).
+- [ ] Capacidades candidatas listadas como hipótese com nível de confiança (`Alta / Média / Baixa`).
 - [ ] Perguntas para o PRD responder registradas.
 - [ ] Brief não duplica conteúdo que pertence ao PRD nem rastreia artefatos.
 - [ ] Próximos prompts informados conforme o Mapa de rota por trilha.

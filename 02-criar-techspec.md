@@ -11,6 +11,7 @@ estratégia de testes, riscos e decisões arquiteturais do incremento SDD.
 ## Entrada obrigatória
 
 ```text
+sdd/contexto-projeto.md                      (quando existir)
 sdd/incrementos/[feature]/brief.md
 .compozy/tasks/[feature]/_prd.md
 ```
@@ -24,9 +25,18 @@ sdd/incrementos/[feature]/brief.md
 ## Regras críticas
 
 - Leia o PRD completo antes de escrever.
-- Leia `sdd/incrementos/[feature]/brief.md` e contratos vivos relacionados antes de
-  desenhar a solução.
+- Leia `sdd/contexto-projeto.md` (quando existir), `sdd/incrementos/[feature]/brief.md`
+  e contratos vivos relacionados antes de desenhar a solução.
 - Explore o projeto antes de fazer perguntas técnicas.
+- Avalie viabilidade na **arquitetura atual** (o que existe hoje ou está no
+  escopo do incremento) e responda explicitamente a todas as flags
+  `[VIABILIDADE TÉCNICA SILENCIOSA]` e `[DEPENDÊNCIA NÃO MAPEADA]` levantadas
+  no PRD; se uma restrição de legado, rate limit, SLA externo ou contrato
+  inviabilizar um requisito, registre o bloqueio antes de avançar.
+- NÃO edite `sdd/contexto-projeto.md` diretamente (escritor único: passo `05`);
+  se descobrir novas limitações de legado, rate limits ou SLAs, registre na
+  seção opcional `Sugestões para sdd/contexto-projeto.md` no final do documento
+  para incorporação posterior pelo `05`.
 - Use documentação atual de bibliotecas/frameworks quando a decisão depender de
   APIs, versões ou comportamento que possa ter mudado.
 - Quando o PRD exigir experiência de usuário e dados/processos servidos pelo
@@ -44,8 +54,8 @@ sdd/incrementos/[feature]/brief.md
 
 ## Fluxo
 
-1. Leia `sdd/incrementos/[feature]/brief.md` e
-   `.compozy/tasks/[feature]/_prd.md`.
+1. Leia `sdd/contexto-projeto.md` (quando existir), `sdd/incrementos/[feature]/brief.md`
+   e `.compozy/tasks/[feature]/_prd.md`.
 2. Leia `sdd/contratos/` para entender comportamento atual consolidado.
 3. Explore a estrutura real do projeto:
    - stack e package manager;
@@ -73,6 +83,7 @@ sdd/incrementos/[feature]/brief.md
 ## Relação com incremento SDD
 
 - Brief: `sdd/incrementos/[feature]/brief.md`
+- Contexto do projeto consultado: [`sdd/contexto-projeto.md` ou "Não existe"]
 - Contratos vivos consultados: [sdd/contratos/...]
 - Impactos contratuais previstos: [sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md]
 
@@ -130,11 +141,11 @@ sdd/incrementos/[feature]/brief.md
 
 ## Integrações
 
-- **[Serviço]** — [auth, timeout, retry, erros, mocks de teste].
+- **[Serviço]** — [disponibilidade de API, formato de dados, auth, rate limiting, SLA do integrador, timeout, retry, restrições contratuais, erros, mocks de teste].
 
 ## Segurança, privacidade e isolamento
 
-[Ameaças relevantes, autorização, tenancy, segredos, validação.]
+[Ameaças relevantes, autorização, tenancy, segredos, validação, compliance/LGPD para dados pessoais, localização ou comportamento de usuário.]
 
 ## Observabilidade
 
@@ -165,18 +176,26 @@ sdd/incrementos/[feature]/brief.md
 
 ## Riscos e mitigação
 
-- **Risco:** [descrição]. **Mitigação:** [ação].
+- **Risco:** [descrição — inclua resposta explícita às flags `[VIABILIDADE TÉCNICA SILENCIOSA]` e `[DEPENDÊNCIA NÃO MAPEADA]` do PRD, se houver]. **Mitigação:** [ação].
 
 ## ADRs
 
 - [ADR-001 — título] ou "Nenhum ADR necessário".
+
+## Sugestões para `sdd/contexto-projeto.md` (opcional)
+
+- [Novas limitações de legado, rate limits, SLAs ou restrições contratuais
+  descobertos — incorporar depois via `05-instalar-rules-skills.md`. Omitir se
+  não houver.]
 ````
 
 ## Checklist
 
 - [ ] PRD lido integralmente.
-- [ ] Brief e contratos vivos relacionados lidos.
-- [ ] Projeto explorado antes das decisões.
+- [ ] `sdd/contexto-projeto.md` (se existir), brief e contratos vivos relacionados lidos.
+- [ ] Projeto explorado e viabilidade validada na arquitetura atual (flags `[VIABILIDADE TÉCNICA SILENCIOSA]` e `[DEPENDÊNCIA NÃO MAPEADA]` respondidas).
+- [ ] Integrações externas com API, formato, auth, rate limiting, SLA e restrições contratuais mapeados (ou "Não se aplica").
+- [ ] Segurança, privacidade e compliance/LGPD avaliados.
 - [ ] TechSpec salva em `.compozy/tasks/[feature]/_techspec.md`.
 - [ ] Decisões arquiteturais registradas na TechSpec.
 - [ ] Impactos contratuais previstos por domínio.

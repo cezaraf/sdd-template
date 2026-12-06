@@ -88,8 +88,13 @@ Riscos:
 
 Para cada `SCN-*`:
 
-- deve haver teste automatizado que cite o ID;
-- o `.feature` deve ser ligado por runner BDD estrito quando o projeto usar BDD;
+- deve haver teste automatizado que cite o ID — exceto cenários marcados com
+  `@MANUAL-ONLY` (com justificativa aceita na auditoria), que não exigem teste
+  automatizado e devem ser listados em "limitações ou testes não executados"
+  para verificação manual obrigatória no QA (`08`);
+- o `.feature` deve ser ligado por runner BDD estrito quando o projeto usar BDD,
+  excluindo a tag `@MANUAL-ONLY` na execução automatizada (ex.:
+  `--tags "not @MANUAL-ONLY"`);
 - quando aplicável, deve haver verificação de contrato API/cliente e de fluxo UI;
 - serviços externos e mocks: siga as regras de segurança e testes de `_comum.md`.
 

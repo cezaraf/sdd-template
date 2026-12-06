@@ -13,8 +13,10 @@ lacunas, conflitos, riscos e critérios não testáveis.
 ## Entradas obrigatórias
 
 ```text
+sdd/contexto-projeto.md                      (quando existir)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
+sdd/discovery/...                            (quando referenciado no brief)
 sdd/incrementos/[feature]/execucao.md
 sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md
 sdd/contratos/
@@ -72,7 +74,27 @@ Regras do ciclo:
 ## O que auditar
 
 Classifique cada achado pela escala de severidade P0–P3 definida em
-`_comum.md`; não a redefina localmente.
+`_comum.md`; não a redefina localmente. **Não confie no formato bonito dos
+artefatos (viés de confiança estrutural)**: cruze PRD, TechSpec, tasks e
+`.feature` diretamente contra `brief.md` (`Solicitação bruta`), discovery
+(se houver), `sdd/contexto-projeto.md` e `sdd/contratos/`.
+
+### Alucinações, anti-padrões e curadoria (definições em `_comum.md`)
+
+Use as definições canônicas de `_comum.md` sem redefini-las, aplicando a
+severidade mínima abaixo:
+
+| Condição auditada | Severidade mínima | Observação |
+| --- | --- | --- |
+| `[ESPECIFICAÇÃO INVENTADA]` | `P1` | Valor numérico/SLA/volume sem origem ou confirmação humana. |
+| `[DEPENDÊNCIA NÃO MAPEADA]` | `P1` | Integração sem API, formato, auth, rate limit ou SLA documentados. |
+| `[VIABILIDADE TÉCNICA SILENCIOSA]` | `P1` | Sem resposta na TechSpec (`02`), violando `sdd/contexto-projeto.md`, ou em trilha `small` sem reclassificação para `medium`. |
+| `[GOLD PLATING]` | `P2` (`P1` se alterar contrato ou criar risco/dependência) | Remover do escopo principal ou mover para `Fora de escopo`. |
+| Compliance / LGPD sem tratamento | `P1` (`P0` se expuser dado pessoal/sensível sem proteção) | Obrigatório quando envolver dados pessoais, localização ou comportamento. |
+| `[A CONFIRMAR]`, `[CONFLITO]` ou `[AMBIGUIDADE]` aberto no escopo | `P1` | Bloqueia `PRONTO`. Marcadores `[A CONFIRMAR]` em `sdd/contexto-projeto.md` só bloqueiam se um requisito em escopo depender deles. |
+| 5 anti-padrões, papel genérico (`"usuário"`) ou Gherkin não verificável | `P1` (se impedir verificação) / `P2` | Inclui `Comportamento` sem edge case nem justificativa (`sem caminho de erro/limite aplicável`), ou `@MANUAL-ONLY` sem justificativa. |
+
+### Coerência estrutural, contratos e metadados
 
 - PRD sem objetivos mensuráveis.
 - Brief sem origem, intenção curta, trilha de rigor, superfície esperada ou
@@ -163,11 +185,16 @@ Se houver erro de metadados, registre como bloqueante e proponha correção.
 
 - PRD, TechSpec e tasks sem conflito bloqueante.
 - Brief, execução canônica e impactos contratuais sem conflito bloqueante.
+- Zero achados `P0`/`P1` com status `ABERTO` (de qualquer categoria).
+- Zero `[A CONFIRMAR]`, `[CONFLITO]` ou `[AMBIGUIDADE]` abertos em itens no
+  escopo da entrega.
 - Toda alteração comportamental tem impacto contratual correspondente.
 - Nenhum impacto `ALTERADO`/`REMOVIDO` fica sem base em `sdd/contratos/`, salvo
   justificativa registrada para contrato inicial.
 - Todo RF/RNF relevante rastreia até task e teste.
-- Todo `SCN-*` está em `.feature` válido e em task correspondente.
+- Todo `SCN-*` está em `.feature` válido, verificável (happy path + edge case
+  por `Comportamento`, ou justificativa `sem caminho de erro/limite aplicável` /
+  `@MANUAL-ONLY` aceita) e em task correspondente.
 - Quando a feature for full-stack, há cobertura explícita de backend, frontend,
   contratos entre camadas e testes, ou justificativa aceita para a ausência de
   uma camada.

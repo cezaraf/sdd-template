@@ -76,6 +76,8 @@ Antes de consolidar, confirme:
   registre a dispensa no relatório de fechamento;
 - QA com Status `APROVADO` nos cenários aplicáveis;
 - bugs bloqueantes estão corrigidos ou fora de escopo por decisão explícita;
+- nenhum marcador `[A CONFIRMAR]`, `[CONFLITO]` ou `[AMBIGUIDADE]` presente em
+  `impacto-contratual/`;
 - impactos contratuais representam o comportamento realmente implementado.
 
 ## Formato do contrato vivo
@@ -175,7 +177,7 @@ projeto quando forem rápidos e relevantes.
 
 ## Decisões e exceções
 
-- [decisão ou "Nenhuma"]
+- [decisão, pendência de atualização de `sdd/contexto-projeto.md` via `05`, ou "Nenhuma"]
 
 ## Arquivo histórico
 

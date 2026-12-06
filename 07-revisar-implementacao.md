@@ -59,7 +59,9 @@ compozy reviews fix [feature] --ide codex --stream
    frontend e contrato entre camadas foram tratados quando aplicáveis.
 7. Para incrementos full-stack, valide cliente/API, payloads, status codes, estados
    de erro e compatibilidade entre as camadas.
-8. Para cada `SCN-*`, identifique o teste correspondente e confirme que passou.
+8. Para cada `SCN-*`, identifique o teste correspondente e confirme que passou
+   (para cenários `@MANUAL-ONLY` justificados, confirme a justificativa e que
+   o cenário está sinalizado para verificação manual no QA `08`).
 9. Verifique que `sdd/contratos/` não foi alterado antes do fechamento, salvo se a task
    for explicitamente de fechamento.
 10. Rode os gates obrigatórios do projeto ou registre limitação objetiva.
@@ -102,7 +104,7 @@ P0 / P1 / P2 / P3 (escala definida em `_comum.md`)
 - Gates verdes.
 - Nenhuma issue `P0` ou `P1` aberta; `P2`/`P3` abertas exigem registro.
 - Implementação compatível com impactos contratuais e contratos vivos relacionados.
-- Todo `SCN-*` coberto por teste verde.
+- Todo `SCN-*` coberto por teste verde (ou `@MANUAL-ONLY` justificado e encaminhado ao QA).
 - Backend, frontend e contratos entre camadas cobertos quando aplicáveis.
 - Sem violação de segurança, autorização, isolamento, integridade ou contrato.
 - Sem segredos/dados sensíveis expostos.

@@ -110,6 +110,20 @@ sdd/incrementos/filtrar-tarefas-por-status/impacto-contratual/tarefas/contrato.m
 Nesse exemplo, o incremento é `filtrar-tarefas-por-status`. O PRD é somente o
 arquivo `_prd.md` dentro do conjunto de artefatos dessa entrega.
 
+### Contexto do Projeto e Discovery (opcional)
+
+- **Contexto do projeto** (`sdd/contexto-projeto.md`): memória persistente do
+  que não aparece em pedidos isolados — perfis válidos de usuário, sistemas
+  legados, rate limits e SLAs de integradores, compliance/LGPD, restrições
+  contratuais e glossário do domínio. Criado e mantido exclusivamente no passo
+  `05` e incluído no contexto canônico do fluxo SDD (especialmente relevante em
+  `discovery` e `00`–`04`).
+- **Discovery** (`sdd/discovery/YYYY-MM-DD-[tema].md`): etapa opcional pré-`00`
+  (`/cz-discovery`) para transcrições de reuniões ou briefings extensos com
+  múltiplos stakeholders. Extrai domínios com nível de confiança, conflitos
+  (`[CONFLITO]`), anti-padrões, ambiguidades e uma fila de **incrementos
+  candidatos** prontos para entrar no passo `00`.
+
 ### BDD e Gherkin
 
 BDD descreve comportamento esperado em cenários claros, com resultado
@@ -121,12 +135,23 @@ ID `SCN-NNN` rastreável até teste (esquema de identificadores em `_comum.md`).
 ```gherkin
 # language: pt
 
+@FEAT-001
 Funcionalidade: Filtro de tarefas por status
+  Como responsável pelo projeto
+  Quero filtrar tarefas por status
+  Para que eu visualize apenas itens no estado desejado sem ruído
 
+  @SCN-001
   Cenário: Exibir apenas tarefas abertas
-    Dado que existem tarefas abertas e concluídas
-    Quando eu filtro por "abertas"
-    Então vejo apenas tarefas abertas
+    Dado que existem 2 tarefas abertas e 1 concluída
+    Quando o responsável pelo projeto filtra pelo status "abertas"
+    Então a listagem exibe exatamente as 2 tarefas abertas
+
+  @SCN-002
+  Cenário: Filtro sem resultados
+    Dado que existem apenas tarefas concluídas
+    Quando o responsável pelo projeto filtra pelo status "abertas"
+    Então a listagem exibe 0 itens e o estado vazio "Nenhuma tarefa encontrada"
 ```
 
 ## Estrutura De Pastas
@@ -134,16 +159,21 @@ Funcionalidade: Filtro de tarefas por status
 A regra geral é simples:
 
 ```text
-sdd/contratos/    = o que o sistema faz hoje
-sdd/incrementos/  = o que estamos entregando agora
-.compozy/tasks/   = o que o agente executa
-sdd/historico/    = o que já foi entregue e consolidado
+sdd/contexto-projeto.md = glossário, papéis, legado, SLAs e compliance do projeto
+sdd/discovery/          = análises pré-00 de transcrições/briefings extensos (opcional)
+sdd/contratos/          = o que o sistema faz hoje
+sdd/incrementos/        = o que estamos entregando agora
+.compozy/tasks/         = o que o agente executa
+sdd/historico/          = o que já foi entregue e consolidado
 ```
 
 Depois de usar o fluxo em um projeto, a estrutura esperada fica assim:
 
 ```text
 sdd/
+  contexto-projeto.md
+  discovery/
+    YYYY-MM-DD-[tema].md
   contratos/
     [dominio]/contrato.md
   incrementos/
@@ -172,7 +202,12 @@ sdd/
 
 ```mermaid
 flowchart TD
-    A[Ideia ou pedido] --> B[00 Iniciar incremento]
+    J["05 Governança local + contexto-projeto.md (bootstrap antes do 1º incremento)"] -.-> DISC
+    J -.-> B
+    J -.-> K
+    RAW["Transcrição longa / múltiplos stakeholders"] -.->|opcional| DISC["Discovery (/cz-discovery)"]
+    DISC -.-> B
+    A[Ideia ou pedido direto] --> B[00 Iniciar incremento]
     B --> C{Trilha de rigor}
     C -->|small| D[01 PRD enxuto]
     C -->|medium / large| E[01 PRD]
@@ -183,7 +218,6 @@ flowchart TD
     H -->|PRECISA_AJUSTES ou BLOQUEADO| I[Corrigir artefatos]
     I --> H
     H -->|"PRONTO (gate obrigatório)"| K[06 Executar tasks]
-    J["05 Governança local (setup por projeto, uma vez)"] -.-> K
     K --> L[07 Revisar implementação]
     L -->|"REPROVADO / issues P0-P1"| O[09 Corrigir bugs]
     L -->|APROVADO| N[08 QA]
@@ -202,13 +236,14 @@ O mapa de rota por trilha (`small`/`medium`/`large`) está em
 
 | Passo | Objetivo | Arquivo |
 | --- | --- | --- |
-| Regras comuns | Fonte única de idioma, terminologia, severidade P0–P3, Definition of Done, identificadores e ciclo de status. | [_comum.md](_comum.md) |
-| 00 | Escolher a trilha de rigor e criar `incremento.yaml` (status `proposto`) e `brief.md`. | [00-iniciar-incremento-sdd.md](00-iniciar-incremento-sdd.md) |
-| 01 | Transformar a necessidade de produto em PRD claro e testável. | [01-criar-prd.md](01-criar-prd.md) |
-| 02 | Traduzir o PRD em plano técnico (trilhas `medium` e `large`). | [02-criar-techspec.md](02-criar-techspec.md) |
-| 03 | Quebrar a entrega em tasks BDD, cenários Gherkin e impactos contratuais. | [03-criar-tasks.md](03-criar-tasks.md) |
-| 04 | Auditar a especificação antes de implementar; só `PRONTO` libera a execução. | [04-auditar-especificacao.md](04-auditar-especificacao.md) |
-| 05 | Criar ou atualizar a governança local de agentes (`AGENTS.md`, regras, skills). | [05-instalar-rules-skills.md](05-instalar-rules-skills.md) |
+| Regras comuns | Fonte única de idioma, terminologia, severidade P0–P3, DoD, identificadores, protocolo de ambiguidade, 4 flags de alucinação, 5 anti-padrões e Gherkin. | [_comum.md](_comum.md) |
+| Discovery (opcional) | Analisar transcrições ou briefings extensos em domínios, conflitos, riscos e incrementos candidatos (pré-`00`). | [discovery-requisitos.md](discovery-requisitos.md) |
+| 00 | Escolher a trilha de rigor e criar `incremento.yaml` (status `proposto`) e `brief.md` com confiança por domínio. | [00-iniciar-incremento-sdd.md](00-iniciar-incremento-sdd.md) |
+| 01 | Transformar a necessidade de produto em PRD claro, testável e sem gold plating nem valores inventados. | [01-criar-prd.md](01-criar-prd.md) |
+| 02 | Traduzir o PRD em plano técnico, validando viabilidade real, rate limits/SLAs e LGPD (trilhas `medium` e `large`). | [02-criar-techspec.md](02-criar-techspec.md) |
+| 03 | Quebrar a entrega em tasks BDD independentes, cenários Gherkin verificáveis (happy path + edge case) e impactos contratuais. | [03-criar-tasks.md](03-criar-tasks.md) |
+| 04 | Auditar a especificação e caçar alucinações antes de implementar; só `PRONTO` libera a execução. | [04-auditar-especificacao.md](04-auditar-especificacao.md) |
+| 05 | Criar ou atualizar a governança local (`AGENTS.md`, `sdd/contexto-projeto.md`, regras e skills). | [05-instalar-rules-skills.md](05-instalar-rules-skills.md) |
 | 06 | Executar tasks com escopo controlado, testes e gates. | [06-executar-task.md](06-executar-task.md) |
 | 07 | Revisar a implementação em busca de bugs, regressões e violações de contrato. | [07-revisar-implementacao.md](07-revisar-implementacao.md) |
 | 08 | Validar a entrega como consumidor do sistema e registrar bugs reproduzíveis. | [08-executar-qa.md](08-executar-qa.md) |
@@ -223,6 +258,8 @@ consolidação.
 
 | Caminho | Propósito | Criado por |
 | --- | --- | --- |
+| `sdd/contexto-projeto.md` | Memória de domínio, papéis válidos, legado, SLAs/rate limits, compliance e glossário. | [05](05-instalar-rules-skills.md) |
+| `sdd/discovery/YYYY-MM-DD-[tema].md` | Análise pré-`00` de transcrições/briefings extensos em domínios, conflitos e incrementos candidatos. | [Discovery](discovery-requisitos.md) |
 | `sdd/contratos/[dominio]/contrato.md` | Contrato vivo: comportamento atual e consolidado do domínio. | [10](10-consolidar-contrato-vivo.md) |
 | `sdd/incrementos/[feature]/incremento.yaml` | Ficha da entrega: trilha, domínios, caminhos e status do ciclo de vida. | [00](00-iniciar-incremento-sdd.md) |
 | `sdd/incrementos/[feature]/brief.md` | Retrato imutável da triagem; congela após o 00 e nunca contém requisitos. | [00](00-iniciar-incremento-sdd.md) |
@@ -254,18 +291,22 @@ curl -fsSL https://raw.githubusercontent.com/cezaraf/sdd-template/main/install.s
 
 O instalador:
 
-- copia os prompts canônicos (`00`–`10` + `_comum.md`) para `sdd/prompts/`
-  (projeto) ou `~/.sdd/prompts/` (global);
+- copia os prompts canônicos (`discovery-requisitos.md`, `00`–`10` + `_comum.md`)
+  para `sdd/prompts/` (projeto) ou `~/.sdd/prompts/` (global);
 - gera as etapas como skills/commands `cz-*` para **Claude Code**
   (`.claude/skills/`), **Codex** (`.agents/skills/` no projeto,
-  `~/.codex/skills/` global) e **OpenCode** (`.opencode/command/`) —
-  ex.: `/cz-iniciar-incremento`, `/cz-criar-prd`, `/cz-criar-techspec`
-  (prefixo configurável via `SDD_PREFIX=meu-prefixo`);
+  `~/.codex/skills/` global), **OpenCode** (`.opencode/command/`) e
+  **Antigravity** (`.agents/skills/` no projeto, `~/.gemini/config/skills/`
+  global) — ex.: `/cz-discovery`, `/cz-iniciar-incremento`, `/cz-criar-prd`,
+  `/cz-criar-techspec` (prefixo configurável via `SDD_PREFIX=meu-prefixo`);
 - registra as etapas de verificação como **agents** de contexto isolado —
   `cz-auditor-especificacao` (04), `cz-revisor-implementacao` (07) e
-  `cz-qa` (08) — para que auditoria, review e QA não herdem o viés da
-  sessão que implementou; as skills 04/07/08 delegam a eles
-  automaticamente (`context: fork` no Claude, `subtask` no OpenCode);
+  `cz-qa` (08) — em todas as ferramentas (`.claude/agents/`, `.codex/agents/`,
+  `.opencode/agent/`, `.agents/agents/` no projeto ou `~/.gemini/config/agents/`
+  no global), para que auditoria, review e QA não herdem o viés da sessão que
+  implementou; as skills 04/07/08 delegam automaticamente via frontmatter no
+  Claude (`context: fork`) e OpenCode (`subtask: true`) e orientam delegação ao
+  subagente registrado no Antigravity (`invoke_subagent`) e no Codex;
 - no modo projeto, cria `sdd/{contratos,incrementos,historico}`,
   `.compozy/config.toml` e um bloco SDD idempotente no `AGENTS.md`;
 - instala o CLI do **Compozy** (brew → npm → go → binário de release com
@@ -278,14 +319,14 @@ Variações:
 curl -fsSL .../install.sh | bash -s -- --global
 curl -fsSL .../install.sh | bash -s -- --project /caminho/do/repo
 
-# só algumas ferramentas; sem Compozy; simulação; remoção
-curl -fsSL .../install.sh | bash -s -- --tools claude,opencode
+# só algumas ferramentas; sem Compozy; simulação; remoção (remove todo o escopo, ignora --tools)
+curl -fsSL .../install.sh | bash -s -- --tools claude,antigravity
 curl -fsSL .../install.sh | bash -s -- --skip-compozy
 curl -fsSL .../install.sh | bash -s -- --dry-run
 curl -fsSL .../install.sh | bash -s -- --uninstall
 
 # versão/branch específico; fork próprio
-curl -fsSL .../install.sh | bash -s -- --ref v1.0
+curl -fsSL .../install.sh | bash -s -- --ref 1.0.0
 SDD_REPO=usuario/meu-fork curl -fsSL .../install.sh | bash
 ```
 
@@ -293,7 +334,7 @@ SDD_REPO=usuario/meu-fork curl -fsSL .../install.sh | bash
 
 ### Invocando as etapas
 
-Cada etapa do fluxo é uma skill/command com o mesmo nome nas três
+Cada etapa do fluxo é uma skill/command com o mesmo nome nas quatro
 ferramentas; muda só a sintaxe de invocação:
 
 | Ferramenta | Sintaxe | Exemplo |
@@ -301,6 +342,7 @@ ferramentas; muda só a sintaxe de invocação:
 | Claude Code | `/nome [argumentos]` | `/cz-criar-prd filtrar-tarefas` |
 | OpenCode | `/nome [argumentos]` | `/cz-executar-task filtrar-tarefas task_02` |
 | Codex | `$nome [argumentos]` ou menu `/skills` | `$cz-iniciar-incremento painel de clima` |
+| Antigravity | `/nome [argumentos]` (App/CLI) ou linguagem natural | `/cz-criar-prd filtrar-tarefas` |
 
 Tudo que vier depois do nome é passado como argumento da etapa — slug do
 incremento (`[feature]`), contexto livre, caminhos. Sem argumento, a etapa
@@ -331,19 +373,24 @@ conversa (nem o viés) da sessão que implementou:
 | `cz-revisor-implementacao` | 07 | `review-report.md` (`APROVADO`/`REPROVADO`) + issues `P0`–`P3` |
 | `cz-qa` | 08 | relatório de QA + `bugs.md` |
 
-Você normalmente **não os chama diretamente**: as skills 04/07/08 já delegam
-a eles (`context: fork` no Claude Code, `subtask: true` no OpenCode) — invoque
-`/cz-revisar-implementacao` e o agent isolado faz o trabalho, devolvendo só o
-resultado para a sessão principal.
+Você normalmente **não os chama diretamente**: no Claude Code (`context: fork`)
+e no OpenCode (`subtask: true`), a delegação acontece pelo frontmatter da skill;
+no Antigravity (`invoke_subagent`) e no Codex, a própria skill 04/07/08 instrui
+a delegação limpa ao subagente registrado (sem passar resumo nem opinião da
+sessão atual).
 
 Invocação direta, quando quiser um parecer avulso:
 
 - **Claude Code**: peça em linguagem natural ("use o agente
   `cz-revisor-implementacao` para revisar o incremento X").
 - **OpenCode**: mencione `@cz-qa` na conversa.
-- **Codex**: os agents ficam em `.codex/agents/*.toml` e são usados pelo
-  mecanismo de subagents; as skills `$cz-…` continuam sendo a porta de
-  entrada do dia a dia.
+- **Codex**: os agents ficam em `.codex/agents/*.toml` (ou `~/.codex/agents/`)
+  e são usados pelo mecanismo de subagents; as skills `$cz-…` continuam sendo a
+  porta de entrada do dia a dia.
+- **Antigravity**: os agents ficam em `.agents/agents/*.md` (projeto) ou
+  `~/.gemini/config/agents/*.md` (global), invocados via `invoke_subagent` pelas
+  skills `/cz-…` de verificação; o `AGENTS.md` da raiz é carregado como rule do
+  workspace.
 
 Notas de plataforma: no Codex, reinicie o CLI após instalar; no Claude Code,
 a primeira instalação global pode exigir reiniciar a sessão para as skills

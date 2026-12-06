@@ -20,8 +20,10 @@ O slug `[feature]` e o contexto do incremento vêm de
 Leia antes:
 
 ```text
+sdd/contexto-projeto.md                      (quando existir)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
+sdd/discovery/...                            (quando referenciado no brief)
 sdd/contratos/
 ```
 
@@ -40,34 +42,68 @@ Crie o diretório se ele não existir.
 
 ## Regras críticas
 
-- Faça perguntas de esclarecimento apenas quando brief, contexto fornecido e
-  `sdd/contratos/` não permitirem escrever requisito testável; quando o contexto
-  já responder, registre as respostas como premissas (`PRM-NNN`) na seção
-  "Premissas assumidas" e prossiga.
-- NÃO inclua decisões de implementação no PRD.
+- Você é um **analista**, não um transcrevedor: aplique obrigatoriamente o
+  **Protocolo de ambiguidade**, os **5 anti-padrões** e as **4 flags de
+  alucinação** definidos em `_comum.md`.
+- Faça perguntas de esclarecimento apenas quando brief, contexto fornecido,
+  `sdd/contexto-projeto.md` e `sdd/contratos/` não permitirem escrever requisito
+  testável; para premissas operacionais seguras deriváveis do contexto, registre
+  `PRM-NNN` na seção "Premissas assumidas" e prossiga.
+- NÃO invente valores numéricos de SLA, latência, volume, percentuais ou regras
+  de integração/compliance; use `[A CONFIRMAR]` e registre pergunta com impacto.
+- NÃO pratique **gold plating**: cada `RF`, `BR` e `RNF` deve ter
+  correspondência direta com o `brief.md`, o insumo do usuário, o discovery ou
+  um contrato vivo. Ideias adicionais não entram no escopo silenciosamente.
+- NÃO use `"usuário"` genérico em histórias ou requisitos; exija **papel
+  específico** do domínio (alinhado a `sdd/contexto-projeto.md` quando existir).
+- NÃO resolva conflitos entre stakeholders ou fontes unilateralmente: marque
+  `[CONFLITO]` documentando ambas as posições para decisão humana.
+- NÃO inclua decisões de implementação nem assuma viabilidade técnica no PRD;
+  quando um requisito pressupor infra, dados ou capacidade não confirmados,
+  sinalize `[VIABILIDADE TÉCNICA SILENCIOSA]` para a etapa `02-criar-techspec.md`
+  — na trilha `small`, isso exige reclassificar o incremento para `medium`
+  (`incremento.yaml`) para que o passo `02` seja executado.
+- NÃO edite `sdd/contexto-projeto.md` diretamente (escritor único: passo `05`);
+  registre eventuais novas restrições ou termos de glossário em `Sugestões para
+  sdd/contexto-projeto.md` (opcional).
 - NÃO use o PRD para controlar execução, status de tasks, QA, review ou
   fechamento; esses controles pertencem ao incremento e ao workflow Compozy.
-- NÃO invente requisitos silenciosamente; registre premissas quando necessário.
-- NÃO ignore contratos vivos já existentes em `sdd/contratos/` quando o produto alterar
-  comportamento atual.
+- NÃO ignore contratos vivos já existentes em `sdd/contratos/` quando o produto
+  alterar comportamento atual.
+
+## PRD enxuto (`small`) vs completo (`medium` / `large`)
+
+- **Trilha `small` (PRD enxuto)**: pode condensar ou omitir `Métricas de
+  sucesso` extensas e `Experiência do usuário` detalhada (sem diagrama Mermaid),
+  e colapsar `Flags de risco de especificação` em uma linha (`Nenhuma flag
+  identificada.`) quando não houver flags; mantenha obrigatórias todas as
+  demais seções.
+- **Trilhas `medium` e `large` (PRD completo)**: preencha todas as seções; em
+  `Experiência do usuário`, inclua um diagrama Mermaid (`flowchart TD`, máximo
+  de 10 nós, marcando `[?]` em nós com dependência não confirmada) quando o
+  fluxo de negócio não for trivial.
 
 ## Fluxo
 
-1. Leia qualquer contexto fornecido pelo usuário.
-2. Faça perguntas de esclarecimento apenas quando brief, contexto fornecido e
-   `sdd/contratos/` não permitirem escrever requisito testável; quando o
-   contexto já responder, registre as respostas como premissas (`PRM-NNN`) na
-   seção "Premissas assumidas" e prossiga.
+1. Leia `sdd/contexto-projeto.md` (se existir), `brief.md`, discovery citado
+   (se houver), `sdd/contratos/` e qualquer contexto adicional do usuário.
+2. Faça perguntas de esclarecimento apenas quando o contexto não permitir
+   escrever requisito testável; registre premissas operacionais seguras como
+   `PRM-NNN` e valores críticos ausentes como `[A CONFIRMAR]`.
 3. Resolva cada item de "Perguntas para o PRD responder" do brief: vire
    requisito ou regra no corpo do PRD, premissa `PRM-NNN`, ou entrada em
    "Perguntas em aberto". Nenhuma pergunta do brief pode ficar sem destino.
-4. Elabore um plano curto do PRD.
-5. Gere o PRD usando o template abaixo.
-6. Salve em `.compozy/tasks/[feature]/_prd.md`.
+4. Mapeie dependências explícitas, **dependências implícitas não declaradas** e
+   exposição de **compliance / LGPD**.
+5. Elabore um plano curto do PRD conforme a trilha (`small` vs `medium`/`large`).
+6. Gere o PRD usando o template abaixo e salve em `.compozy/tasks/[feature]/_prd.md`.
 7. NÃO edite o brief (ele é o retrato imutável da triagem). Se o PRD revelar
-   que a classificação de rigor mudou, atualize `rigor` em `incremento.yaml` e
-   registre o motivo na seção "Relação com incremento SDD" do PRD.
-8. Informe o caminho final e um resumo breve.
+   que a classificação de rigor mudou (ex.: surgiu LGPD, integração externa sem
+   SLA, `[VIABILIDADE TÉCNICA SILENCIOSA]` ou ambiguidade alta), atualize
+   `rigor` em `incremento.yaml` e registre o motivo na seção "Relação com
+   incremento SDD" do PRD.
+8. Informe o caminho final, destaque qualquer `[A CONFIRMAR]`, `[CONFLITO]` ou
+   flag de risco para revisão humana.
 
 ## Template obrigatório
 
@@ -77,6 +113,8 @@ Crie o diretório se ele não existir.
 ## Relação com incremento SDD
 
 - Brief: `sdd/incrementos/[feature]/brief.md`
+- Contexto do projeto: [`sdd/contexto-projeto.md` ou "Não existe"]
+- Discovery relacionado: [`sdd/discovery/...` ou "Não se aplica"]
 - Contratos vivos relacionados: [sdd/contratos/... ou "Nenhum contrato existente relacionado"]
 - Reclassificação de rigor: [não houve, ou "small → medium: motivo" — rigor
   vigente vive em `incremento.yaml`]
@@ -97,13 +135,13 @@ Crie o diretório se ele não existir.
 
 ## Personas e histórias de usuário
 
-### Persona primária — [nome]
+### Persona primária — [papel específico do domínio]
 
-- Como [persona], quero [ação], para [benefício].
+- Como [papel específico — nunca "usuário" genérico], quero [ação concreta], para que [resultado mensurável ou verificável].
 
-### Persona secundária — [nome]
+### Persona secundária — [papel específico do domínio]
 
-- Como [persona], quero [ação], para [benefício].
+- Como [papel específico], quero [ação concreta], para que [resultado mensurável ou verificável].
 
 ## Principais funcionalidades
 
@@ -126,11 +164,27 @@ Crie o diretório se ele não existir.
 
 ## Experiência do usuário
 
-[Fluxos principais, estados vazios/erro/sucesso, acessibilidade e linguagem.]
+[Fluxos principais, estados vazios/erro/sucesso, acessibilidade e linguagem.
+Em trilhas `medium`/`large` com fluxo não trivial, inclua diagrama Mermaid
+`flowchart TD` com no máximo 10 nós, marcando `[?]` nos nós com dependência não
+confirmada.]
 
 ## Restrições e dependências
 
-- [Dependência externa ou restrição.]
+### Dependências explícitas
+
+- [Sistema, módulo ou restrição declarada no insumo ou em `sdd/contexto-projeto.md`.]
+
+### Dependências implícitas não declaradas
+
+- [Dependência técnica ou operacional necessária para o requisito funcionar,
+  mesmo não citada explicitamente no pedido — ex.: captura de dados, serviço de
+  notificação, API externa — ou "Nenhuma identificada".]
+
+### Compliance e privacidade (LGPD)
+
+- [Avaliação obrigatória quando houver dados pessoais, localização ou
+  comportamento de usuário; ou "Sem exposição de dados pessoais identificada".]
 
 ## Impacto no contrato vivo
 
@@ -139,17 +193,35 @@ Crie o diretório se ele não existir.
 
 ## Fora de escopo
 
-- [Item explicitamente excluído.]
+- [Item explicitamente excluído ou sugestão extra removida para evitar gold plating.]
+
+## Flags de risco de especificação
+
+- `[ESPECIFICAÇÃO INVENTADA]`: [ocorrência com `[A CONFIRMAR]` ou "Nenhuma"]
+- `[DEPENDÊNCIA NÃO MAPEADA]`: [ocorrência ou "Nenhuma"]
+- `[VIABILIDADE TÉCNICA SILENCIOSA]`: [ocorrência direcionada à TechSpec ou "Nenhuma"]
+- `[GOLD PLATING]`: [ocorrência removida do escopo ou "Nenhuma"]
 
 ## Premissas assumidas
 
-- PRM-001: [premissa] — pendente de confirmação
+- PRM-001: [premissa operacional segura] — pendente de confirmação
 
-[Registre "Nenhuma" quando não houver premissas.]
+[Registre "Nenhuma" quando não houver premissas. Nunca use `PRM-NNN` para
+disfarçar SLA, latência, volume ou compliance não confirmados.]
 
 ## Perguntas em aberto
 
-- [Pergunta pendente, se houver.]
+1. [Pergunta direta] → [Impacto se não clarificado]
+
+[Registre "Nenhuma" quando não houver pendências. Em ambiguidades de alto
+impacto, apresente duas interpretações alternativas com implicações distintas.
+Se houver conflito entre stakeholders, registre `[CONFLITO]` com ambas as
+posições.]
+
+## Sugestões para `sdd/contexto-projeto.md` (opcional)
+
+- [Novas restrições, papéis ou termos de glossário descobertos — incorporar via
+  `05-instalar-rules-skills.md`. Omitir se não houver.]
 ```
 
 Numere `RF`, `RNF`, `BR` e `PRM` conforme o "Esquema de identificadores" de
@@ -157,13 +229,10 @@ Numere `RF`, `RNF`, `BR` e `PRM` conforme o "Esquema de identificadores" de
 
 ## Checklist
 
-- [ ] Perguntas respondidas ou premissas registradas (PRM-NNN).
-- [ ] Toda pergunta do brief com destino: requisito, premissa ou pergunta em aberto.
-- [ ] PRD salvo em `.compozy/tasks/[feature]/_prd.md`.
-- [ ] PRD vinculado a `sdd/incrementos/[feature]/brief.md`; brief não editado.
-- [ ] Contratos vivos relacionados consultados ou ausência registrada.
-- [ ] Requisitos funcionais numerados.
-- [ ] Regras de negócio testáveis.
-- [ ] Premissas assumidas registradas (PRM-NNN) ou "Nenhuma".
-- [ ] Impacto contratual identificado.
-- [ ] Fora de escopo explícito.
+- [ ] `sdd/contexto-projeto.md`, brief, discovery (se houver) e contratos vivos consultados.
+- [ ] Regras de qualidade de `_comum.md` aplicadas (5 anti-padrões, protocolo de ambiguidade, papéis específicos, zero gold plating e zero SLA/número inventado).
+- [ ] Toda pergunta do brief com destino: requisito, premissa (`PRM-NNN`) ou `Perguntas em aberto` (`Pergunta → Impacto`).
+- [ ] Dependências implícitas, compliance/LGPD e flags de risco registradas (com reclassificação `small → medium` se surgir `[VIABILIDADE TÉCNICA SILENCIOSA]`).
+- [ ] PRD salvo em `.compozy/tasks/[feature]/_prd.md` e vinculado a `sdd/incrementos/[feature]/brief.md`; brief não editado.
+- [ ] Requisitos funcionais numerados, regras de negócio testáveis, impacto contratual identificado e fora de escopo explícito.
+- [ ] Revisão humana solicitada para viabilidade técnica, compliance/LGPD, `[A CONFIRMAR]` e `[CONFLITO]`.
