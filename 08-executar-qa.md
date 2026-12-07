@@ -16,13 +16,13 @@ Obrigatoriedade de PRD/TechSpec por trilha: ver `_comum.md`.
 ## Saída
 
 ```text
-.compozy/tasks/[feature]/qa/task_NN-qa-report.md
+sdd/incrementos/[feature]/qa/task_NN-qa-report.md
 ```
 
 Se encontrar bugs, registre:
 
 ```text
-.compozy/tasks/[feature]/bugs.md
+sdd/incrementos/[feature]/bugs.md
 ```
 
 ## Etapas
@@ -69,6 +69,13 @@ status para `APROVADO` (os cenários automatizados só precisam ser reexecutados
 se o código mudou desde o relatório anterior).
 
 ## Template do relatório
+
+Gere **um relatório por task** do incremento (`qa/task_NN-qa-report.md`),
+inclusive para tasks sem cenário comportamental (`docs`, `refactor`, `chore`) —
+nesse caso, use `- Status: APROVADO` com observação "sem cenário comportamental
+aplicável". Na linha `- Status:`, deixe **um único valor em maiúsculas**
+(`APROVADO` ou `REPROVADO`), pois `sdd validate --pre-consolidate` exige
+exatamente esse formato:
 
 ```markdown
 # Relatório de QA — task_NN

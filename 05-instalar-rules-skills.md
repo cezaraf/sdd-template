@@ -2,7 +2,7 @@
 
 Você é responsável por criar ou atualizar a governança local do projeto:
 `AGENTS.md`, regras, skills e documentação operacional necessárias para que
-agentes executem incrementos SDD e tasks Compozy com segurança e consistência.
+agentes executem incrementos SDD e tasks com segurança e consistência.
 Este passo é setup de governança do projeto, não etapa do fluxo por incremento.
 
 > Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
@@ -32,25 +32,25 @@ estrutura de diretórios do repositório
 ```
 
 Atualização por incremento — leia também (para incremento já consolidado, leia
-os equivalentes em `sdd/historico/YYYY-MM-DD-[feature]/` e `compozy-tasks/`):
+os equivalentes em `sdd/historico/YYYY-MM-DD-[feature]/`):
 
 ```text
 sdd/contexto-projeto.md              (se existir)
 sdd/discovery/...                    (se referenciado no brief)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
+sdd/incrementos/[feature]/prd.md
 sdd/incrementos/[feature]/execucao.md
 sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md
-.compozy/tasks/[feature]/_prd.md
-.compozy/tasks/[feature]/INDEX.md
-.compozy/tasks/[feature]/task_NN.md
-.compozy/tasks/[feature]/feature/NNN__task.feature
+sdd/incrementos/[feature]/tasks/INDEX.md
+sdd/incrementos/[feature]/tasks/task_NN.md
+sdd/incrementos/[feature]/tasks/feature/NNN__task.feature
 ```
 
 Condicional — quando existir (trilhas `medium` e `large`; ver `_comum.md`):
 
 ```text
-.compozy/tasks/[feature]/_techspec.md
+sdd/incrementos/[feature]/techspec.md
 ```
 
 ## Saídas esperadas
@@ -71,8 +71,8 @@ sdd/contexto-projeto.md
 - Não altere comportamento de produto.
 - Não crie segredo em arquivo.
 - Não prometa CI se o projeto só tem gate local.
-- Não aponte agentes para caminhos legados quando o workflow canônico é
-  `.compozy/tasks/[feature]`.
+- Não aponte agentes para caminhos legados (`.compozy/tasks/`) quando a
+  estrutura canônica é `sdd/incrementos/[feature]/`.
 - Não permita atualização direta de `sdd/contratos/` durante implementação comum; a
   consolidação do contrato vivo acontece no fechamento.
 
@@ -83,25 +83,25 @@ Inclua:
 - descrição curta do projeto;
 - stack e comandos reais;
 - Definition of Done;
-- estrutura SDD canônica: `sdd/contexto-projeto.md`, `sdd/discovery`,
-  `sdd/contratos`, `sdd/incrementos`, `sdd/historico`;
-- estrutura Compozy canônica;
+- estrutura SDD canônica: `sdd/config.toml`, `sdd/contexto-projeto.md`,
+  `sdd/discovery`, `sdd/contratos`, `sdd/incrementos/[feature]`, `sdd/historico`;
 - regra de precedência entre contrato vivo, impacto contratual e task executável;
 - mapa de backend, frontend, contratos compartilhados e comandos de teste por
   camada, quando o projeto for full-stack;
-- como validar e executar:
+- como validar, inspecionar e executar em lote pela CLI `sdd`:
 
 ```bash
-compozy tasks validate --name [feature]
-compozy sync --name [feature]
-compozy tasks run [feature] --ide codex --stream
+sdd validate [feature]
+sdd status [feature]
+sdd run [feature] --agent codex
 ```
 
 - regras de idioma/documentação;
 - regras de segurança e segredos;
 - regra de leitura obrigatória de `sdd/contexto-projeto.md` (quando existir),
-  `_prd.md`, `_techspec.md`, `INDEX.md`, `task_NN.md`, `.feature`,
-  `sdd/incrementos/[feature]` e contratos vivos relacionados;
+  `sdd/incrementos/[feature]/` (`incremento.yaml`, `brief.md`, `prd.md`,
+  `techspec.md`, `tasks/INDEX.md`, `tasks/task_NN.md`, `tasks/feature/*.feature`)
+  e contratos vivos relacionados;
 - política de fechamento: só `10-consolidar-contrato-vivo.md` consolida impactos em
   `sdd/contratos/`;
 - política de git (frase canônica de `_comum.md`): "Sem commit, push ou PR
@@ -174,7 +174,7 @@ Obrigatórias:
 
 Condicionais — crie somente quando o gatilho existir no projeto:
 
-- dependências Compozy — quando tasks declararem dependências no frontmatter;
+- dependências de tasks — quando tasks declararem dependências no frontmatter;
 - trilhas de rigor — quando o projeto usar mais de uma trilha (`small`,
   `medium`, `large`);
 - limite de escopo — quando houver histórico de alteração fora da task ou
@@ -225,12 +225,12 @@ prefira Context7 se disponível. Nunca grave segredos em `.mcp.json`; use env va
 
 ## Checklist
 
-- [ ] AGENTS.md/CLAUDE.md apontam para `.compozy/tasks/[feature]` e `sdd/contexto-projeto.md`.
-- [ ] AGENTS.md/CLAUDE.md explicam `sdd/contexto-projeto.md`, `sdd/discovery`, `sdd/contratos`, `sdd/incrementos` e `sdd/historico`.
+- [ ] AGENTS.md/CLAUDE.md apontam para `sdd/incrementos/[feature]/` e `sdd/contexto-projeto.md`.
+- [ ] AGENTS.md/CLAUDE.md explicam `sdd/config.toml`, `sdd/contexto-projeto.md`, `sdd/discovery`, `sdd/contratos`, `sdd/incrementos` e `sdd/historico`.
 - [ ] `sdd/contexto-projeto.md` criado ou atualizado sem inventar SLAs, compliance ou contratos (`[A CONFIRMAR]` no que faltar).
 - [ ] Rules impedem atualização direta de `sdd/contratos/` antes do fechamento.
-- [ ] Rules citam `task_NN.md` e frontmatter Compozy.
+- [ ] Rules citam `tasks/task_NN.md` e validação via `sdd validate [feature]`.
 - [ ] Governança orienta tasks backend/frontend e validação de contratos quando aplicável.
 - [ ] Skills têm instruções executáveis e curtas.
 - [ ] Nenhum segredo foi escrito.
-- [ ] No modo atualização por incremento ativo (ainda em `.compozy/tasks/[feature]`): `compozy tasks validate --name [feature]` permanece verde (não se aplica ao bootstrap nem a incremento já arquivado em `sdd/historico/`).
+- [ ] No modo atualização por incremento ativo (ainda em `sdd/incrementos/[feature]/`): `sdd validate [feature]` permanece verde (não se aplica ao bootstrap nem a incremento já arquivado em `sdd/historico/`).

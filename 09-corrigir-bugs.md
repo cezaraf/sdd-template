@@ -10,8 +10,8 @@ adicionando regressão e revalidando o fluxo afetado.
 ## Entradas obrigatórias
 
 ```text
-.compozy/tasks/[feature]/bugs.md                  (se existir)
-.compozy/tasks/[feature]/reviews-001/issue_*.md   (com `status: open`)
+sdd/incrementos/[feature]/bugs.md                 (se existir)
+sdd/incrementos/[feature]/reviews/issue_*.md      (com `status: open`)
 ```
 
 Issues de review `P0`/`P1` abertas são consumidas aqui. Leia também o Contexto
@@ -22,7 +22,7 @@ Obrigatoriedade de PRD/TechSpec por trilha: ver `_comum.md`.
 ## Saída
 
 ```text
-.compozy/tasks/[feature]/bugfix-report.md
+sdd/incrementos/[feature]/bugfix-report.md
 ```
 
 ## Regras críticas
@@ -122,10 +122,9 @@ Quando as correções tratarem issues de review, re-execute também
 `APROVADO`. O incremento só segue para `10-consolidar-contrato-vivo.md` com QA
 e review aprovados e sem `P0`/`P1` aberto.
 
-Se a correção completar uma task, atualize também a linha dela no `INDEX.md` e
-rode:
+Se a correção completar uma task, atualize também a linha dela em
+`sdd/incrementos/[feature]/tasks/INDEX.md` e rode:
 
 ```bash
-compozy tasks validate --name [feature]
-compozy sync --name [feature]
+sdd validate [feature]
 ```

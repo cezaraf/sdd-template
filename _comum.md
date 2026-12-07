@@ -16,7 +16,7 @@ oficiais de tecnologias, comandos, identificadores e campos de protocolo.
   contratuais, tasks, review, QA, bugfix e fechamento. O PRD é apenas o
   documento de produto dentro do incremento.
 - **`[feature]`**: slug do incremento em kebab-case, usado em caminhos e
-  comandos Compozy. Não confundir com `FEAT-NNN` (funcionalidade no PRD) nem
+  comandos `sdd`. Não confundir com `FEAT-NNN` (funcionalidade no PRD) nem
   com arquivos `.feature` (Gherkin).
 - **Brief** (`sdd/incrementos/[feature]/brief.md`): retrato imutável da triagem
   — origem, intenção, classificação inicial, capacidades candidatas e perguntas
@@ -52,14 +52,14 @@ Salvo instrução específica do prompt, leia integralmente:
 sdd/contexto-projeto.md                       (quando existir)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
+sdd/incrementos/[feature]/prd.md
+sdd/incrementos/[feature]/techspec.md         (quando exigida pela trilha)
 sdd/incrementos/[feature]/execucao.md
 sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md
+sdd/incrementos/[feature]/tasks/INDEX.md
+sdd/incrementos/[feature]/tasks/task_NN.md
+sdd/incrementos/[feature]/tasks/feature/NNN__task.feature
 sdd/contratos/[dominio]/contrato.md
-.compozy/tasks/[feature]/_prd.md
-.compozy/tasks/[feature]/_techspec.md        (quando exigida pela trilha)
-.compozy/tasks/[feature]/INDEX.md
-.compozy/tasks/[feature]/task_NN.md
-.compozy/tasks/[feature]/feature/NNN__task.feature
 ```
 
 Cada prompt lista apenas as entradas adicionais específicas dele.
@@ -68,7 +68,7 @@ Cada prompt lista apenas as entradas adicionais específicas dele.
 
 PRD é obrigatório para todos os incrementos, inclusive `small` (enxuto).
 TechSpec é obrigatória para `medium` e `large`. Para `small`, a TechSpec pode
-ser ausente somente quando `_prd.md`, impactos contratuais, tasks e `.feature`
+ser ausente somente quando `prd.md`, impactos contratuais, tasks e `.feature`
 cobrem o contrato de execução. O `brief.md` serve apenas como triagem do
 incremento e nunca substitui o PRD.
 
@@ -98,7 +98,7 @@ está concluída quando:
    é condição de aprovação do QA (`08`) e da consolidação (`10`), não da
    conclusão da task;
 3. os gates do projeto passaram (lint, typecheck, build, testes, E2E aplicável);
-4. `compozy tasks validate --name [feature]` passou;
+4. `sdd validate [feature]` passou;
 5. nenhuma regra crítica foi violada (contratos, segredos, escopo).
 
 ## Esquema de identificadores
@@ -132,7 +132,10 @@ proposto → especificado → em_execucao → consolidado
 - `especificado`: definido pelo passo 04 quando a auditoria resulta `PRONTO`.
 - `em_execucao`: definido pelo passo 06 ao iniciar a primeira task.
 - `consolidado`: definido pelo passo 10 antes de mover para `sdd/historico/`.
-- `bloqueado`: definido por 04 ou 10 quando um gate impede o avanço.
+- `bloqueado`: definido por 04 ou 10 quando um gate impede o avanço. Para sair de
+  `bloqueado`, corrija a causa do bloqueio e retorne para `especificado` (nova
+  auditoria `04` com `Status: PRONTO`) ou `em_execucao` (quando o bloqueio ocorreu
+  na consolidação/execução e o gate foi sanado).
 
 ## Qualidade de requisitos, ambiguidade e controle de alucinação
 

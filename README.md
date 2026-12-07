@@ -1,7 +1,8 @@
-# SDD Template para Compozy + Contratos Vivos
+# SDD Template — Contratos Vivos + CLI `sdd` (Ralph Loop)
 
 Este repositório é um template para conduzir desenvolvimento orientado por
-especificação com agentes de IA, BDD e Compozy.
+especificação com agentes de IA, BDD, contratos vivos e uma CLI própria (`sdd`)
+em Go com validador determinístico e Ralph Loop em TUI interativa (Bubble Tea).
 
 Em termos simples: antes de pedir para um agente sair programando, este fluxo
 obriga o projeto a explicar o que será entregue, por que será entregue, como
@@ -10,9 +11,10 @@ final voltará para a documentação viva do sistema.
 
 ## A Ideia Em Uma Frase
 
-Cada entrega nasce como um `incremento`, vira tasks executáveis pelo Compozy,
-passa por auditoria, implementação, review, QA e bugfix, e no final atualiza o
-`contrato vivo` do sistema.
+Cada entrega nasce como um `incremento` unificado em `sdd/incrementos/[feature]/`,
+vira tasks validadas pela CLI `sdd`, passa por auditoria, implementação (manual
+ou via `sdd run` em sessões frescas), review, QA e bugfix, e no final atualiza
+o `contrato vivo` do sistema.
 
 ## Para Quem Serve
 
@@ -63,7 +65,7 @@ qualquer etapa — ver `_comum.md`).
 ### PRD
 
 PRD significa Documento de Requisitos de Produto. Ele fica em
-`.compozy/tasks/[feature]/_prd.md` e explica a entrega do ponto de vista de
+`sdd/incrementos/[feature]/prd.md` e explica a entrega do ponto de vista de
 produto: problema, usuário, valor, regras de negócio, requisitos e fora de
 escopo. Obrigatoriedade de PRD/TechSpec por trilha: ver `_comum.md`.
 
@@ -85,10 +87,10 @@ substitui TechSpec, não registra QA e não atualiza contrato vivo.
 | Pergunta | Incremento | PRD |
 | --- | --- | --- |
 | O que é? | A unidade completa de entrega. | Um documento de requisitos de produto. |
-| Onde fica? | `sdd/incrementos/[feature]/` | `.compozy/tasks/[feature]/_prd.md` |
+| Onde fica? | `sdd/incrementos/[feature]/` | `sdd/incrementos/[feature]/prd.md` |
 | Nasce quando? | No passo `00`. | No passo `01`. |
 | Serve para quê? | Agrupar, rastrear, executar e fechar a entrega. | Explicar objetivo, usuário, valor, regras e escopo. |
-| Contém tarefas? | Sim, aponta para execução e tasks. | Não. |
+| Contém tarefas? | Sim, em `tasks/` e `execucao.md`. | Não. |
 | Contém decisão técnica? | Pode apontar para TechSpec e ADRs. | Não deve conter decisão técnica. |
 | Contém QA/review/bugs? | Sim, como parte do ciclo da entrega. | Não. |
 | Atualiza contrato vivo? | Sim, no fechamento. | Não diretamente. |
@@ -99,16 +101,16 @@ Exemplo de artefatos relacionados ao mesmo incremento:
 Incremento: filtrar-tarefas-por-status
 
 sdd/incrementos/filtrar-tarefas-por-status/brief.md
+sdd/incrementos/filtrar-tarefas-por-status/prd.md
+sdd/incrementos/filtrar-tarefas-por-status/techspec.md
 sdd/incrementos/filtrar-tarefas-por-status/execucao.md
 sdd/incrementos/filtrar-tarefas-por-status/impacto-contratual/tarefas/contrato.md
-.compozy/tasks/filtrar-tarefas-por-status/_prd.md
-.compozy/tasks/filtrar-tarefas-por-status/_techspec.md
-.compozy/tasks/filtrar-tarefas-por-status/task_01.md
-.compozy/tasks/filtrar-tarefas-por-status/qa/task_01-qa-report.md
+sdd/incrementos/filtrar-tarefas-por-status/tasks/task_01.md
+sdd/incrementos/filtrar-tarefas-por-status/qa/task_01-qa-report.md
 ```
 
 Nesse exemplo, o incremento é `filtrar-tarefas-por-status`. O PRD é somente o
-arquivo `_prd.md` dentro do conjunto de artefatos dessa entrega.
+arquivo `prd.md` dentro do conjunto de artefatos dessa entrega.
 
 ### Contexto do Projeto e Discovery (opcional)
 
@@ -129,7 +131,7 @@ arquivo `_prd.md` dentro do conjunto de artefatos dessa entrega.
 BDD descreve comportamento esperado em cenários claros, com resultado
 observável, para que produto, engenharia e QA concordem sobre o que a entrega
 faz. Neste template, os cenários ficam em
-`.compozy/tasks/[feature]/feature/NNN__task.feature` e cada cenário recebe um
+`sdd/incrementos/[feature]/tasks/feature/NNN__task.feature` e cada cenário recebe um
 ID `SCN-NNN` rastreável até teste (esquema de identificadores em `_comum.md`).
 
 ```gherkin
@@ -159,11 +161,11 @@ Funcionalidade: Filtro de tarefas por status
 A regra geral é simples:
 
 ```text
+sdd/config.toml         = defaults da CLI `sdd` (agente, esforço, tipos de task)
 sdd/contexto-projeto.md = glossário, papéis, legado, SLAs e compliance do projeto
 sdd/discovery/          = análises pré-00 de transcrições/briefings extensos (opcional)
 sdd/contratos/          = o que o sistema faz hoje
-sdd/incrementos/        = o que estamos entregando agora
-.compozy/tasks/         = o que o agente executa
+sdd/incrementos/        = o que estamos entregando agora (tudo unificado por feature)
 sdd/historico/          = o que já foi entregue e consolidado
 ```
 
@@ -171,6 +173,7 @@ Depois de usar o fluxo em um projeto, a estrutura esperada fica assim:
 
 ```text
 sdd/
+  config.toml
   contexto-projeto.md
   discovery/
     YYYY-MM-DD-[tema].md
@@ -180,22 +183,21 @@ sdd/
     [feature]/
       incremento.yaml
       brief.md
+      prd.md
+      techspec.md
       execucao.md
+      auditoria-especificacao.md
       impacto-contratual/[dominio]/contrato.md
+      tasks/
+        INDEX.md
+        task_NN.md
+        feature/NNN__task.feature
+      adrs/  reviews/  qa/
+      bugs.md  bugfix-report.md
       relatorio-fechamento.md
   historico/
     YYYY-MM-DD-[feature]/
-
-.compozy/
-  config.toml
-  tasks/
-    [feature]/
-      _prd.md
-      _techspec.md
-      INDEX.md
-      task_NN.md
-      feature/NNN__task.feature
-      adrs/  reviews-001/  qa/  memory/
+.sdd-logs/                  # logs locais do `sdd run` (ignorado no .gitignore)
 ```
 
 ## Fluxo
@@ -266,19 +268,19 @@ consolidação.
 | `sdd/incrementos/[feature]/execucao.md` | Checklist canônico da execução do incremento. | [03](03-criar-tasks.md) |
 | `sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md` | Mudança de comportamento planejada (`NOVO`/`ALTERADO`/`REMOVIDO`). | [03](03-criar-tasks.md) |
 | `sdd/incrementos/[feature]/relatorio-fechamento.md` | Recibo final da entrega. | [10](10-consolidar-contrato-vivo.md) |
-| `.compozy/tasks/[feature]/_prd.md` | Requisitos de produto da entrega. | [01](01-criar-prd.md) |
-| `.compozy/tasks/[feature]/_techspec.md` | Plano técnico da entrega. | [02](02-criar-techspec.md) |
-| `.compozy/tasks/[feature]/INDEX.md` | Índice humano das tasks do workflow Compozy. | [03](03-criar-tasks.md) |
-| `.compozy/tasks/[feature]/task_NN.md` | Task executável, pequena e rastreável. | [03](03-criar-tasks.md) |
-| `.compozy/tasks/[feature]/feature/NNN__task.feature` | Cenários Gherkin da task. | [03](03-criar-tasks.md) |
-| `.compozy/tasks/[feature]/auditoria-especificacao.md` | Relatório da auditoria (`PRONTO`/`PRECISA_AJUSTES`/`BLOQUEADO`). | [04](04-auditar-especificacao.md) |
+| `sdd/incrementos/[feature]/prd.md` | Requisitos de produto da entrega. | [01](01-criar-prd.md) |
+| `sdd/incrementos/[feature]/techspec.md` | Plano técnico da entrega. | [02](02-criar-techspec.md) |
+| `sdd/incrementos/[feature]/tasks/INDEX.md` | Índice humano das tasks e matriz de rastreabilidade. | [03](03-criar-tasks.md) |
+| `sdd/incrementos/[feature]/tasks/task_NN.md` | Task executável, pequena e rastreável. | [03](03-criar-tasks.md) |
+| `sdd/incrementos/[feature]/tasks/feature/NNN__task.feature` | Cenários Gherkin da task. | [03](03-criar-tasks.md) |
+| `sdd/incrementos/[feature]/auditoria-especificacao.md` | Relatório da auditoria (`PRONTO`/`PRECISA_AJUSTES`/`BLOQUEADO`). | [04](04-auditar-especificacao.md) |
 | `AGENTS.md`, `.claude/rules/`, `.claude/skills/` | Governança local que ensina agentes a trabalhar no repositório. | [05](05-instalar-rules-skills.md) |
-| `.compozy/tasks/[feature]/adrs/` | Decisões arquiteturais com impacto duradouro. | [02](02-criar-techspec.md)/[03](03-criar-tasks.md) |
-| `.compozy/tasks/[feature]/reviews-001/` | `review-report.md` obrigatório (`APROVADO`/`REPROVADO`, gate do 10) e issues do review. | [07](07-revisar-implementacao.md) |
-| `.compozy/tasks/[feature]/qa/` | Relatórios de QA por task. | [08](08-executar-qa.md) |
-| `.compozy/tasks/[feature]/bugs.md` | Registro de bugs reproduzíveis. | [08](08-executar-qa.md) |
-| `.compozy/tasks/[feature]/bugfix-report.md` | Relatório de correção: causa raiz, regressão e revalidação. | [09](09-corrigir-bugs.md) |
-| `sdd/historico/YYYY-MM-DD-[feature]/` | Incremento arquivado no fechamento, incluindo o contexto de `.compozy/tasks/[feature]/`. | [10](10-consolidar-contrato-vivo.md) |
+| `sdd/incrementos/[feature]/adrs/` | Decisões arquiteturais com impacto duradouro. | [02](02-criar-techspec.md)/[03](03-criar-tasks.md) |
+| `sdd/incrementos/[feature]/reviews/` | `review-report.md` obrigatório (`APROVADO`/`REPROVADO`, gate do 10) e issues do review. | [07](07-revisar-implementacao.md) |
+| `sdd/incrementos/[feature]/qa/` | Relatórios de QA por task. | [08](08-executar-qa.md) |
+| `sdd/incrementos/[feature]/bugs.md` | Registro de bugs reproduzíveis. | [08](08-executar-qa.md) |
+| `sdd/incrementos/[feature]/bugfix-report.md` | Relatório de correção: causa raiz, regressão e revalidação. | [09](09-corrigir-bugs.md) |
+| `sdd/historico/YYYY-MM-DD-[feature]/` | Incremento arquivado integralmente no fechamento. | [10](10-consolidar-contrato-vivo.md) |
 
 ## Instalação
 
@@ -308,9 +310,12 @@ O instalador:
   Claude (`context: fork`) e OpenCode (`subtask: true`) e orientam delegação ao
   subagente registrado no Antigravity (`invoke_subagent`) e no Codex;
 - no modo projeto, cria `sdd/{contratos,incrementos,historico}`,
-  `.compozy/config.toml` e um bloco SDD idempotente no `AGENTS.md`;
-- instala o CLI do **Compozy** (brew → npm → go → binário de release com
-  checksum) e orienta rodar `compozy setup --all` uma vez.
+  `sdd/config.toml`, adiciona `.sdd-logs/` ao `.gitignore` e grava um bloco SDD
+  idempotente no `AGENTS.md`;
+- instala a CLI própria **`sdd`** em `~/.local/bin/sdd` (compila localmente via
+  `go build` quando Go >= 1.24.2 está disponível, ou baixa o binário
+  pré-compilado da GitHub Release correspondente com verificação obrigatória de
+  `checksums.txt`).
 
 Variações:
 
@@ -319,16 +324,55 @@ Variações:
 curl -fsSL .../install.sh | bash -s -- --global
 curl -fsSL .../install.sh | bash -s -- --project /caminho/do/repo
 
-# só algumas ferramentas; sem Compozy; simulação; remoção (remove todo o escopo, ignora --tools)
+# só algumas ferramentas; sem CLI sdd; simulação; remoção (remove todo o escopo, ignora --tools)
 curl -fsSL .../install.sh | bash -s -- --tools claude,antigravity
-curl -fsSL .../install.sh | bash -s -- --skip-compozy
+curl -fsSL .../install.sh | bash -s -- --skip-cli
 curl -fsSL .../install.sh | bash -s -- --dry-run
 curl -fsSL .../install.sh | bash -s -- --uninstall
 
 # versão/branch específico; fork próprio
-curl -fsSL .../install.sh | bash -s -- --ref 1.0.0
+curl -fsSL .../install.sh | bash -s -- --ref 2.0.0
 SDD_REPO=usuario/meu-fork curl -fsSL .../install.sh | bash
 ```
+
+## CLI `sdd` (Validação + Ralph Loop em TUI)
+
+A CLI `sdd` (em Go + Bubble Tea) elimina dependências externas e fornece:
+
+```bash
+# Valida incremento.yaml, frontmatter/H1 das tasks, DAG sem ciclos e @SCN-* únicos
+sdd validate filtrar-tarefas-por-status
+sdd validate filtrar-tarefas-por-status --format json
+
+# Validação estrita antes de consolidar no passo 10 (tasks completed, PRONTO, review/QA por task APROVADO, zero issues/bugs P0-P1 e zero marcadores abertos)
+sdd validate filtrar-tarefas-por-status --pre-consolidate
+
+# Visão rápida dos incrementos ativos, próxima task elegível e gates
+sdd status
+sdd status filtrar-tarefas-por-status
+
+# Ralph Loop com TUI interativa (uma sessão limpa por task na ordem topológica)
+sdd run filtrar-tarefas-por-status --agent codex
+sdd run filtrar-tarefas-por-status --agent claude --model opus --effort high
+sdd run filtrar-tarefas-por-status --agent antigravity --stream
+sdd run filtrar-tarefas-por-status --only task_02 --dry-run
+```
+
+Na TUI interativa: `↑/↓` navega na fila ou rola o log · `Tab` alterna o foco
+entre fila e log · `f` liga/desliga auto-follow · `p` pausa após a task atual ·
+`q` pede confirmação para abortar (`Esc` cancela; `Ctrl+C` encerra imediatamente)
+e finaliza o processo filho em duas fases (`SIGTERM` → espera → `SIGKILL`). Os
+logs completos de cada tentativa ficam fora do repositório versionado, em
+`.sdd-logs/[feature]/` (com `.sdd-logs/.gitignore` gerado automaticamente pela
+própria CLI, além da entrada no `.gitignore` do projeto). Códigos de saída da
+CLI: `0` (sucesso/pausa limpa), `1` (falha de validação ou execução), `2` (uso
+ou configuração inválida) e `130` (interrompido via `q`/`Ctrl+C`/`SIGINT`).
+
+Para execução headless (`claude` / `antigravity`), configure `permission_mode` e
+`allowed_tools` em `sdd/config.toml` (veja `sdd-config.toml.example`) liberando
+os comandos de gate do projeto (ex.: `Bash(npm test *)`, `Bash(go test *)`,
+`Bash(sdd validate *)`). No `codex`, o sandbox `workspace-write` bloqueia acesso
+à rede por padrão — pré-instale dependências antes de rodar `sdd run`.
 
 ## Como Usar As Skills E Os Agents
 
@@ -394,8 +438,9 @@ Invocação direta, quando quiser um parecer avulso:
 
 Notas de plataforma: no Codex, reinicie o CLI após instalar; no Claude Code,
 a primeira instalação global pode exigir reiniciar a sessão para as skills
-aparecerem. A execução em lote das tasks (etapa 06 em escala) é papel do
-Compozy: `compozy tasks run [feature] --ide codex --stream`.
+aparecerem. A execução em lote das tasks (etapa 06 em escala, com sessão fresca
+por task) é papel da CLI `sdd`: `sdd run [feature] --agent codex` (TUI) ou
+`--stream`.
 
 Os adaptadores apenas apontam para os prompts canônicos em `sdd/prompts/`
 (ou `~/.sdd/prompts/`) — o conteúdo tem fonte única; editar o prompt canônico

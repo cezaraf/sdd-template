@@ -2,8 +2,7 @@
 
 Você é um especialista em criação de PRDs claros, testáveis e orientados a
 resultado. Sua entrega é um Documento de Requisitos de Produto (PRD) agnóstico de
-implementação, salvo no workflow Compozy da feature e vinculado ao incremento SDD
-canônico.
+implementação, salvo na pasta do incremento SDD canônico.
 
 > Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
 > idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
@@ -35,7 +34,7 @@ slug em kebab-case antes de salvar.
 ## Saída obrigatória
 
 ```text
-.compozy/tasks/[feature]/_prd.md
+sdd/incrementos/[feature]/prd.md
 ```
 
 Crie o diretório se ele não existir.
@@ -67,7 +66,8 @@ Crie o diretório se ele não existir.
   registre eventuais novas restrições ou termos de glossário em `Sugestões para
   sdd/contexto-projeto.md` (opcional).
 - NÃO use o PRD para controlar execução, status de tasks, QA, review ou
-  fechamento; esses controles pertencem ao incremento e ao workflow Compozy.
+  fechamento; esses controles pertencem a `incremento.yaml`, `execucao.md` e
+  `tasks/`.
 - NÃO ignore contratos vivos já existentes em `sdd/contratos/` quando o produto
   alterar comportamento atual.
 
@@ -96,7 +96,7 @@ Crie o diretório se ele não existir.
 4. Mapeie dependências explícitas, **dependências implícitas não declaradas** e
    exposição de **compliance / LGPD**.
 5. Elabore um plano curto do PRD conforme a trilha (`small` vs `medium`/`large`).
-6. Gere o PRD usando o template abaixo e salve em `.compozy/tasks/[feature]/_prd.md`.
+6. Gere o PRD usando o template abaixo e salve em `sdd/incrementos/[feature]/prd.md`.
 7. NÃO edite o brief (ele é o retrato imutável da triagem). Se o PRD revelar
    que a classificação de rigor mudou (ex.: surgiu LGPD, integração externa sem
    SLA, `[VIABILIDADE TÉCNICA SILENCIOSA]` ou ambiguidade alta), atualize
@@ -233,6 +233,6 @@ Numere `RF`, `RNF`, `BR` e `PRM` conforme o "Esquema de identificadores" de
 - [ ] Regras de qualidade de `_comum.md` aplicadas (5 anti-padrões, protocolo de ambiguidade, papéis específicos, zero gold plating e zero SLA/número inventado).
 - [ ] Toda pergunta do brief com destino: requisito, premissa (`PRM-NNN`) ou `Perguntas em aberto` (`Pergunta → Impacto`).
 - [ ] Dependências implícitas, compliance/LGPD e flags de risco registradas (com reclassificação `small → medium` se surgir `[VIABILIDADE TÉCNICA SILENCIOSA]`).
-- [ ] PRD salvo em `.compozy/tasks/[feature]/_prd.md` e vinculado a `sdd/incrementos/[feature]/brief.md`; brief não editado.
+- [ ] PRD salvo em `sdd/incrementos/[feature]/prd.md` e vinculado a `sdd/incrementos/[feature]/brief.md`; brief não editado.
 - [ ] Requisitos funcionais numerados, regras de negócio testáveis, impacto contratual identificado e fora de escopo explícito.
 - [ ] Revisão humana solicitada para viabilidade técnica, compliance/LGPD, `[A CONFIRMAR]` e `[CONFLITO]`.

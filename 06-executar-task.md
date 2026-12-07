@@ -1,10 +1,10 @@
 # 06 — Executar task
 
-Este prompt é um guia para execução manual ou por agente. Quando possível, a
-execução deve ser feita pelo Compozy:
+Este prompt é um guia para execução manual ou por agente. Para execução em lote
+(Ralph Loop com TUI interativa, uma sessão fresca por task), use a CLI `sdd`:
 
 ```bash
-compozy tasks run [feature] --ide codex --stream
+sdd run [feature] --agent codex        # claude | codex | opencode | antigravity
 ```
 
 > Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
@@ -25,7 +25,7 @@ Ao iniciar a primeira task do incremento, atualize
 Leia o Contexto canônico do incremento (ver `_comum.md`) e, adicionalmente:
 
 ```text
-.compozy/tasks/[feature]/auditoria-especificacao.md
+sdd/incrementos/[feature]/auditoria-especificacao.md
 .claude/rules/ ou AGENTS.md, se existirem
 ```
 
@@ -116,18 +116,19 @@ Só depois dos gates verdes:
 
 1. Atualize checkboxes internas da task, se houver.
 2. Atualize `sdd/incrementos/[feature]/execucao.md` marcando a task correspondente.
-3. Altere `status: completed` no frontmatter de `task_NN.md`.
-4. Atualize a linha da task em `.compozy/tasks/[feature]/INDEX.md`.
+3. Altere `status: completed` no frontmatter de `sdd/incrementos/[feature]/tasks/task_NN.md`.
+4. Atualize a linha da task em `sdd/incrementos/[feature]/tasks/INDEX.md`.
 5. Rode:
 
 ```bash
-compozy tasks validate --name [feature]
-compozy sync --name [feature]
+sdd validate [feature]
 ```
 
-Se restarem tasks com `status: pending`, informe a próxima elegível e repita
-este prompt. Ao concluir todas, siga para 07/08 conforme o Mapa de rota por
-trilha (`00-iniciar-incremento-sdd.md`).
+Se restarem tasks com `status: pending`, informe a próxima elegível e abra uma
+**nova sessão limpa** para executá-la (evitando poluição de contexto — ou rode
+`sdd run [feature]` para automatizar uma sessão fresca por task). Ao concluir
+todas, siga para 07/08 conforme o Mapa de rota por trilha
+(`00-iniciar-incremento-sdd.md`).
 
 ## Resultado esperado
 

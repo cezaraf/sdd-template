@@ -20,15 +20,14 @@ qualquer coisa.
 
 ## Onde tudo fica
 
-O fluxo se apoia em quatro pastas principais (mais dois recursos opcionais de
-contexto e discovery):
+O fluxo se organiza todo dentro da pasta `sdd/`:
 
 ```text
+sdd/config.toml         → configurações da CLI `sdd` (agente padrão, tipos de task)
 sdd/contexto-projeto.md → glossário, papéis, legado, SLAs e compliance (opcional, via passo 05)
 sdd/discovery/          → análises pré-00 de reuniões/briefings extensos (opcional)
 sdd/contratos/          → o que o sistema faz HOJE (o manual oficial)
-sdd/incrementos/        → o que estamos entregando AGORA
-.compozy/tasks/         → o que o agente EXECUTA (planos, tasks, testes)
+sdd/incrementos/        → o que estamos entregando AGORA (PRD, TechSpec, tasks, QA, tudo junto)
 sdd/historico/          → o que JÁ FOI entregue (arquivo morto, nunca apagado)
 ```
 
@@ -37,10 +36,10 @@ sdd/historico/          → o que JÁ FOI entregue (arquivo morto, nunca apagado
 | Documento | Analogia | O que responde |
 | --- | --- | --- |
 | `brief.md` | Ficha de abertura do chamado | De onde veio o pedido? Qual o tamanho? Congela após a triagem. |
-| `_prd.md` (PRD) | Diagnóstico | O que o produto precisa fazer e por quê? Sem decidir tecnologia. |
-| `_techspec.md` (TechSpec) | Planta da obra | Como a engenharia vai construir? Onde mexer? |
-| `task_NN.md` | Ordem de serviço | Um pedaço pequeno e verificável do trabalho. |
-| `NNN__task.feature` (Gherkin) | Roteiro de ensaio | Cenários em linguagem humana: DADO, QUANDO, ENTÃO. |
+| `prd.md` (PRD) | Diagnóstico | O que o produto precisa fazer e por quê? Sem decidir tecnologia. |
+| `techspec.md` (TechSpec) | Planta da obra | Como a engenharia vai construir? Onde mexer? |
+| `tasks/task_NN.md` | Ordem de serviço | Um pedaço pequeno e verificável do trabalho. |
+| `tasks/feature/NNN__task.feature` (Gherkin) | Roteiro de ensaio | Cenários em linguagem humana: DADO, QUANDO, ENTÃO. |
 | `impacto-contratual/` | Proposta de alteração do manual | Depois desta entrega, o que muda no comportamento? |
 | `sdd/contratos/` | Manual oficial | O que o sistema promete fazer, por domínio. |
 | `incremento.yaml` | Etiqueta da pasta | Identificação, trilha, status e onde está cada artefato. |

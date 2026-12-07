@@ -13,23 +13,23 @@ fonte de verdade `sdd/contratos/` e preservando o histórico completo em
 ```text
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
+sdd/incrementos/[feature]/prd.md
 sdd/incrementos/[feature]/execucao.md
 sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md
-.compozy/tasks/[feature]/_prd.md
-.compozy/tasks/[feature]/INDEX.md
-.compozy/tasks/[feature]/task_NN.md
-.compozy/tasks/[feature]/feature/NNN__task.feature
+sdd/incrementos/[feature]/tasks/INDEX.md
+sdd/incrementos/[feature]/tasks/task_NN.md
+sdd/incrementos/[feature]/tasks/feature/NNN__task.feature
 ```
 
 Leia também, quando existirem:
 
 ```text
-.compozy/tasks/[feature]/_techspec.md
-.compozy/tasks/[feature]/auditoria-especificacao.md
-.compozy/tasks/[feature]/reviews-001/review-report.md
-.compozy/tasks/[feature]/qa/
-.compozy/tasks/[feature]/bugs.md
-.compozy/tasks/[feature]/bugfix-report.md
+sdd/incrementos/[feature]/techspec.md
+sdd/incrementos/[feature]/auditoria-especificacao.md
+sdd/incrementos/[feature]/reviews/review-report.md
+sdd/incrementos/[feature]/qa/
+sdd/incrementos/[feature]/bugs.md
+sdd/incrementos/[feature]/bugfix-report.md
 sdd/contratos/[dominio]/contrato.md
 ```
 
@@ -39,7 +39,6 @@ sdd/contratos/[dominio]/contrato.md
 sdd/contratos/[dominio]/contrato.md
 sdd/incrementos/[feature]/relatorio-fechamento.md
 sdd/historico/YYYY-MM-DD-[feature]/
-sdd/historico/YYYY-MM-DD-[feature]/compozy-tasks/
 ```
 
 ## Regras críticas
@@ -67,14 +66,16 @@ Antes de consolidar, confirme:
   estado pré-consolidação). Sem working tree limpo e sem autorização para o
   commit de restauração, BLOQUEIE antes de alterar `sdd/contratos/` ou mover
   qualquer pasta, e peça a autorização ao usuário;
-- todas as `task_NN.md` estão com `status: completed`;
-- `compozy tasks validate --name [feature]` passou;
+- todas as `tasks/task_NN.md` estão com `status: completed`;
+- `sdd validate [feature] --pre-consolidate` passou;
 - gates do projeto passaram ou há exceção explícita aceita;
 - `auditoria-especificacao.md` existe com Status `PRONTO`;
 - `review-report.md` existe com Status `APROVADO` quando o passo 07 fez parte
   da trilha (Mapa de rota do 00); se o review foi dispensado na trilha `small`,
   registre a dispensa no relatório de fechamento;
-- QA com Status `APROVADO` nos cenários aplicáveis;
+- QA com Status `APROVADO` em `qa/task_NN-qa-report.md` para todas as tasks do
+  incremento (inclusive tasks sem cenário comportamental, com nota "sem cenário
+  comportamental aplicável");
 - bugs bloqueantes estão corrigidos ou fora de escopo por decisão explícita;
 - nenhum marcador `[A CONFIRMAR]`, `[CONFLITO]` ou `[AMBIGUIDADE]` presente em
   `impacto-contratual/`;
@@ -107,9 +108,11 @@ O sistema deve [comportamento observável].
 ## Fluxo
 
 1. Leia todos os artefatos do incremento.
-2. Valide pré-condições e bloqueie se algo estiver pendente; ao bloquear,
-   atualize `incremento.yaml` para `status: bloqueado` e registre o motivo no
-   relatório de fechamento.
+2. Rode `sdd validate [feature] --pre-consolidate` e valide todas as
+   pré-condições **antes** de alterar `sdd/contratos/` ou atualizar
+   `incremento.yaml`. Se algo estiver pendente ou falhar, bloqueie a
+   consolidação, atualize `incremento.yaml` para `status: bloqueado` e registre
+   o motivo no relatório de fechamento.
 3. Para cada domínio em `sdd/incrementos/[feature]/impacto-contratual/`, leia o contrato vivo
    correspondente em `sdd/contratos/[dominio]/contrato.md`.
 4. Aplique `NOVO`, `ALTERADO` e `REMOVIDO` com edição textual clara e sem perder
@@ -118,33 +121,25 @@ O sistema deve [comportamento observável].
    novo domínio ou reorganizar contratos.
 6. Gere `sdd/incrementos/[feature]/relatorio-fechamento.md`.
 7. Atualize `incremento.yaml` para `status: consolidado`.
-8. Rode `compozy tasks validate --name [feature]` (antes de mover qualquer
-   pasta).
-9. Mova `sdd/incrementos/[feature]/` para `sdd/historico/YYYY-MM-DD-[feature]/`.
-10. Mova também `.compozy/tasks/[feature]/` para
-    `sdd/historico/YYYY-MM-DD-[feature]/compozy-tasks/` (inclui `_prd.md`,
-    `_techspec.md`, `INDEX.md`, `task_NN.md`, `feature/`, `adrs/`,
-    `auditoria-especificacao.md`, `reviews-001/`, `qa/`, `bugs.md`,
-    `bugfix-report.md`).
-11. Sincronize a remoção do workflow ativo que apontava para a pasta movida
-    (`compozy sync --name [feature]` ou o comando equivalente do projeto); se a
-    despublicação não for suportada, registre a pendência no
-    `relatorio-fechamento.md`.
-12. Rode as validações pós-movimentação (`git diff --check` e gates rápidos).
-13. Solicite autorização explícita para um commit atômico
+8. Mova `sdd/incrementos/[feature]/` para `sdd/historico/YYYY-MM-DD-[feature]/`
+   (todos os artefatos — PRD, TechSpec, tasks, features, ADRs, auditoria,
+   reviews, QA, bugs e fechamento — já estão unificados nessa pasta; logs de
+   execução da CLI ficam fora dela em `.sdd-logs/`).
+9. Rode as validações pós-movimentação (`git diff --check` e gates rápidos).
+10. Solicite autorização explícita para um commit atômico
     "consolida incremento [feature]" cobrindo `sdd/contratos/`,
     `sdd/historico/` e remoções.
 
 ## Validações finais
 
 ```bash
-compozy tasks validate --name [feature]
+sdd validate [feature] --pre-consolidate
 git diff --check
 ```
 
-Rode `compozy tasks validate` antes de mover `.compozy/tasks/[feature]/`;
-`git diff --check` após as movimentações. Rode também os gates reais do
-projeto quando forem rápidos e relevantes.
+Rode `sdd validate [feature] --pre-consolidate` no passo 2 (antes de alterar
+`sdd/contratos/` ou mover `sdd/incrementos/[feature]/`); rode `git diff --check`
+e os gates reais do projeto após a movimentação.
 
 ## Template de `relatorio-fechamento.md`
 

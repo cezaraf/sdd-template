@@ -1,7 +1,7 @@
-# 03 — Criar tasks BDD executáveis pelo Compozy
+# 03 — Criar tasks BDD executáveis
 
 Você é um especialista em decomposição de trabalho orientada por contratos
-canônicos, BDD/Gherkin e execução via Compozy.
+canônicos, BDD/Gherkin e validação determinística pela CLI `sdd`.
 
 > Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
 > idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
@@ -12,13 +12,13 @@ canônicos, BDD/Gherkin e execução via Compozy.
 ```text
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
-.compozy/tasks/[feature]/_prd.md
+sdd/incrementos/[feature]/prd.md
 ```
 
 Para incrementos `medium` e `large`, leia também:
 
 ```text
-.compozy/tasks/[feature]/_techspec.md
+sdd/incrementos/[feature]/techspec.md
 ```
 
 Obrigatoriedade de PRD/TechSpec por trilha: ver `_comum.md`. Em incrementos
@@ -30,19 +30,19 @@ task ou em ADR, quando necessário.
 ```text
 sdd/incrementos/[feature]/execucao.md
 sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md
-.compozy/tasks/[feature]/INDEX.md
-.compozy/tasks/[feature]/task_01.md
-.compozy/tasks/[feature]/task_02.md
-.compozy/tasks/[feature]/feature/001__task.feature
-.compozy/tasks/[feature]/feature/002__task.feature
+sdd/incrementos/[feature]/tasks/INDEX.md
+sdd/incrementos/[feature]/tasks/task_01.md
+sdd/incrementos/[feature]/tasks/task_02.md
+sdd/incrementos/[feature]/tasks/feature/001__task.feature
+sdd/incrementos/[feature]/tasks/feature/002__task.feature
 ```
 
 Crie também, quando necessário:
 
 ```text
-.compozy/tasks/[feature]/adrs/
-.compozy/tasks/[feature]/memory/
-.compozy/tasks/[feature]/reviews-001/
+sdd/incrementos/[feature]/adrs/
+sdd/incrementos/[feature]/reviews/
+sdd/incrementos/[feature]/qa/
 ```
 
 ## Regras críticas
@@ -71,8 +71,8 @@ Crie também, quando necessário:
   justificativa `"sem caminho de erro/limite aplicável"`). Use `@MANUAL-ONLY`
   com justificativa na `task_NN.md` apenas quando a automação for tecnicamente
   inviável.
-- Cada `task_NN.md` deve validar no Compozy.
-- Quando `_techspec.md` indicar impacto em backend e frontend, gere tasks dos
+- Cada `task_NN.md` deve validar em `sdd validate [feature]`.
+- Quando `techspec.md` indicar impacto em backend e frontend, gere tasks dos
   dois tipos (`type: backend` e `type: frontend`) com dependências explícitas.
 - Não esconda trabalho frontend em task backend, ou trabalho backend em task
   frontend. Se uma entrega for indivisível, registre a justificativa na task e
@@ -97,10 +97,10 @@ dependencies:
 
 Valores permitidos:
 
-- `status`: `pending` ou `completed`
+- `status`: `pending`, `in_progress`, `completed` ou `blocked`
 - `type`: `frontend`, `backend`, `docs`, `test`, `infra`, `refactor`,
-  `chore`, `bugfix`
-- `complexity`: `low`, `medium`, `high`
+  `chore`, `bugfix` (ou os tipos configurados em `sdd/config.toml`)
+- `complexity`: `low`, `medium`, `high` ou `critical`
 - `dependencies`: lista de IDs `task_NN` ou `[]`
 
 ## Estrutura de cada task
@@ -173,7 +173,7 @@ dependencies: []
 
 ## Detalhes de implementação
 
-Consultar `_techspec.md`. Não repetir detalhes extensos aqui.
+Consultar `techspec.md`. Não repetir detalhes extensos aqui.
 
 ## Critérios de sucesso
 
@@ -270,13 +270,12 @@ O sistema deve [novo comportamento observável].
 
 Inclua apenas seções aplicáveis. Não deixe cabeçalhos vazios.
 
-## INDEX.md
+## `tasks/INDEX.md`
 
-Gere um índice humano com:
+Gere um índice humano em `sdd/incrementos/[feature]/tasks/INDEX.md` com:
 
 - caminhos do incremento SDD canônico;
-- caminhos do workflow;
-- comandos Compozy;
+- comandos `sdd` (`sdd validate [feature]`, `sdd status [feature]`, `sdd run [feature]`);
 - lista de tasks com status, tipo, complexidade, dependências e título
   (`06-executar-task.md` e `09-corrigir-bugs.md` atualizam a linha da task no
   `INDEX.md` ao concluir);
@@ -287,14 +286,14 @@ Gere um índice humano com:
 
 ## `sdd/incrementos/[feature]/execucao.md`
 
-Gere um checklist canônico resumido, com links para as tasks Compozy:
+Gere um checklist canônico resumido, com links para `tasks/task_NN.md`:
 
 ```markdown
 # Tasks: [feature]
 
 ## Rastreabilidade canônica
 
-| Item | Domínio | Comportamento | SCN | Compozy task | Teste planejado |
+| Item | Domínio | Comportamento | SCN | Task | Teste planejado |
 | --- | --- | --- | --- | --- | --- |
 
 ## Checklist
@@ -304,7 +303,7 @@ Gere um checklist canônico resumido, com links para as tasks Compozy:
 
 ## Gates
 
-- [ ] `compozy tasks validate --name [feature]`
+- [ ] `sdd validate [feature]`
 - [ ] lint/typecheck/build/test/e2e aplicáveis
 - [ ] review
 - [ ] QA
@@ -316,17 +315,11 @@ Gere um checklist canônico resumido, com links para as tasks Compozy:
 Depois de criar os arquivos:
 
 ```bash
-compozy tasks validate --name [feature]
+sdd validate [feature]
 ```
 
 Corrija até a saída ser:
 
 ```text
 all tasks valid
-```
-
-Depois rode:
-
-```bash
-compozy sync --name [feature]
 ```

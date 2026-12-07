@@ -39,7 +39,7 @@ Crie também os diretórios:
 
 ```text
 sdd/incrementos/[feature]/impacto-contratual/
-.compozy/tasks/[feature]/
+sdd/incrementos/[feature]/tasks/
 ```
 
 ## Regras críticas
@@ -105,21 +105,20 @@ projeto mudarem.
 ## Template de `incremento.yaml`
 
 ```yaml
-id: [feature]
+id: "[feature]" # substitua pelo slug em kebab-case (ex.: filtrar-tarefas-por-status)
 status: proposto # proposto | especificado | em_execucao | consolidado | bloqueado
 rigor: small
 criado_em: YYYY-MM-DD
 responsavel: ""
 dominios: []
 contratos_lidos: []
-incremento_canonico:
+artefatos:
   brief: sdd/incrementos/[feature]/brief.md
+  prd: sdd/incrementos/[feature]/prd.md
+  techspec: sdd/incrementos/[feature]/techspec.md
   execucao: sdd/incrementos/[feature]/execucao.md
   impacto_contratual: sdd/incrementos/[feature]/impacto-contratual/
-execucao:
-  compozy_workflow: .compozy/tasks/[feature]
-  prd: .compozy/tasks/[feature]/_prd.md
-  techspec: .compozy/tasks/[feature]/_techspec.md
+  tasks: sdd/incrementos/[feature]/tasks/
 fechamento:
   target: sdd/historico/YYYY-MM-DD-[feature]
 ```

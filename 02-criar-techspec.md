@@ -13,13 +13,13 @@ estratégia de testes, riscos e decisões arquiteturais do incremento SDD.
 ```text
 sdd/contexto-projeto.md                      (quando existir)
 sdd/incrementos/[feature]/brief.md
-.compozy/tasks/[feature]/_prd.md
+sdd/incrementos/[feature]/prd.md
 ```
 
 ## Saída obrigatória
 
 ```text
-.compozy/tasks/[feature]/_techspec.md
+sdd/incrementos/[feature]/techspec.md
 ```
 
 ## Regras críticas
@@ -47,7 +47,7 @@ sdd/incrementos/[feature]/brief.md
 - Não altere `sdd/contratos/` fora do fechamento
   (`10-consolidar-contrato-vivo.md`); mudanças de comportamento entram em
   `sdd/incrementos/[feature]/impacto-contratual/`.
-- Registre decisões arquiteturais em `.compozy/tasks/[feature]/adrs/`. Crie ADR
+- Registre decisões arquiteturais em `sdd/incrementos/[feature]/adrs/`. Crie ADR
   quando a decisão: (a) escolher entre 2+ alternativas viáveis de
   arquitetura/biblioteca/padrão; (b) alterar contrato público ou esquema de
   dados; (c) introduzir dependência ou tecnologia de custo irreversível.
@@ -55,7 +55,7 @@ sdd/incrementos/[feature]/brief.md
 ## Fluxo
 
 1. Leia `sdd/contexto-projeto.md` (quando existir), `sdd/incrementos/[feature]/brief.md`
-   e `.compozy/tasks/[feature]/_prd.md`.
+   e `sdd/incrementos/[feature]/prd.md`.
 2. Leia `sdd/contratos/` para entender comportamento atual consolidado.
 3. Explore a estrutura real do projeto:
    - stack e package manager;
@@ -69,8 +69,8 @@ sdd/incrementos/[feature]/brief.md
    - regras, docs e convenções.
 4. Faça perguntas técnicas apenas se houver lacuna que afete arquitetura,
    segurança, contrato público ou dados.
-5. Gere `.compozy/tasks/[feature]/_techspec.md`.
-6. Crie ADR em `.compozy/tasks/[feature]/adrs/adr-NNN-[slug].md` quando a
+5. Gere `sdd/incrementos/[feature]/techspec.md`.
+6. Crie ADR em `sdd/incrementos/[feature]/adrs/adr-NNN-[slug].md` quando a
    decisão: (a) escolher entre 2+ alternativas viáveis de
    arquitetura/biblioteca/padrão; (b) alterar contrato público ou esquema de
    dados; (c) introduzir dependência ou tecnologia de custo irreversível.
@@ -196,7 +196,7 @@ sdd/incrementos/[feature]/brief.md
 - [ ] Projeto explorado e viabilidade validada na arquitetura atual (flags `[VIABILIDADE TÉCNICA SILENCIOSA]` e `[DEPENDÊNCIA NÃO MAPEADA]` respondidas).
 - [ ] Integrações externas com API, formato, auth, rate limiting, SLA e restrições contratuais mapeados (ou "Não se aplica").
 - [ ] Segurança, privacidade e compliance/LGPD avaliados.
-- [ ] TechSpec salva em `.compozy/tasks/[feature]/_techspec.md`.
+- [ ] TechSpec salva em `sdd/incrementos/[feature]/techspec.md`.
 - [ ] Decisões arquiteturais registradas na TechSpec.
 - [ ] Impactos contratuais previstos por domínio.
 - [ ] Cobertura backend/frontend registrada ou justificativa explícita quando uma camada não se aplica.

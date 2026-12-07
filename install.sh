@@ -3,7 +3,7 @@
 # Instalador do SDD Template (https://github.com/cezaraf/sdd-template)
 #
 # Instala o fluxo SDD como skills/commands em Claude Code, Codex, OpenCode e
-# Antigravity, em escopo global ou por projeto, e opcionalmente instala o CLI do Compozy.
+# Antigravity, em escopo global ou por projeto, e opcionalmente instala a CLI `sdd`.
 #
 # Uso:
 #   curl -fsSL https://raw.githubusercontent.com/cezaraf/sdd-template/main/install.sh | bash
@@ -19,7 +19,7 @@ REF_EXPLICIT=0
 SCOPE=""            # global | project
 PROJECT_DIR=""
 TOOLS="claude,codex,opencode,antigravity"
-INSTALL_COMPOZY=1
+INSTALL_CLI=1
 UNINSTALL=0
 DRY_RUN=0
 
@@ -77,7 +77,7 @@ write_file() { # write_file <caminho>  (conteúdo via stdin)
 usage() {
   cat <<'EOF'
 Instalador do SDD Template — fluxo SDD como skills/commands em
-Claude Code, Codex, OpenCode e Antigravity, com instalação opcional do Compozy.
+Claude Code, Codex, OpenCode e Antigravity, com instalação da CLI própria `sdd`.
 
 Uso:
   curl -fsSL https://raw.githubusercontent.com/cezaraf/sdd-template/main/install.sh | bash
@@ -87,7 +87,7 @@ Flags:
   --global                escopo global (home do usuário)
   --project [dir]         escopo por projeto (default: raiz git do diretório atual)
   --tools LISTA           claude,codex,opencode,antigravity (default: os quatro)
-  --skip-compozy          não instala o CLI do Compozy
+  --skip-cli              não instala a CLI `sdd`
   --ref REF               branch ou tag do template (default: main)
   --uninstall             remove todos os artefatos SDD do escopo escolhido (ignora --tools)
   --dry-run               mostra o que seria feito, sem escrever
@@ -186,7 +186,7 @@ while [ $# -gt 0 ]; do
       SCOPE="project"
       if [ $# -gt 1 ] && [ "${2#--}" = "$2" ]; then PROJECT_DIR="$2"; shift; fi ;;
     --tools)         [ $# -gt 1 ] || die "--tools exige valor"; TOOLS="$2"; shift ;;
-    --skip-compozy)  INSTALL_COMPOZY=0 ;;
+    --skip-cli|--skip-compozy) INSTALL_CLI=0 ;;
     --ref)           [ $# -gt 1 ] || die "--ref exige valor"; REF="$2"; REF_EXPLICIT=1; shift ;;
     --uninstall)     UNINSTALL=1 ;;
     --dry-run)       DRY_RUN=1 ;;
@@ -279,6 +279,9 @@ if [ "$UNINSTALL" -eq 1 ]; then
     done
   done
   run rm -rf "$CANON_DIR"
+  if [ "$SCOPE" = "global" ] && [ "$INSTALL_CLI" -eq 1 ] && [ -e "$HOME/.local/bin/sdd" ]; then
+    run rm -f "$HOME/.local/bin/sdd"
+  fi
   if [ "$DRY_RUN" -eq 0 ]; then
     # limpeza não destrutiva de diretórios que ficaram vazios
     rmdir "$CLAUDE_SKILLS" "$CODEX_SKILLS" "$ANTIGRAVITY_SKILLS" "$OPENCODE_CMDS" \
@@ -293,6 +296,9 @@ if [ "$UNINSTALL" -eq 1 ]; then
         rm -f "$PROJECT_DIR/AGENTS.md"
       fi
     fi
+  fi
+  if [ "$SCOPE" = "project" ] && [ -e "$HOME/.local/bin/sdd" ]; then
+    info "Nota: ~/.local/bin/sdd foi preservado (compartilhado entre projetos; use --global --uninstall para removê-lo)."
   fi
   note_done "removido (dados do processo preservados: sdd/contexto-projeto.md, sdd/discovery, sdd/contratos, sdd/incrementos, sdd/historico)"
   exit 0
@@ -338,7 +344,15 @@ if [ -z "$SRC_DIR" ]; then
     || die "falha ao baixar $REPO@$REF"
   tar -xzf "$TMP_DIR/sdd.tar.gz" -C "$TMP_DIR"
   SRC_DIR="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+  if [ -n "$SRC_DIR" ] && [ ! -f "$SRC_DIR/go.mod" ] && [ -f "$SRC_DIR/compozy-config.toml.example" ]; then
+    die "A ref '$REF' pertence à v1.x (baseada em Compozy). Para instalá-la, execute o instalador da própria tag: curl -fsSL https://raw.githubusercontent.com/$REPO/$REF/install.sh | bash -s -- --ref $REF"
+  fi
   [ -n "$SRC_DIR" ] && src_is_complete "$SRC_DIR" || die "tarball inesperado: prompts do template não encontrados"
+fi
+
+# recusa refs locais da era v1.x (Compozy) com orientação explícita para o instalador daquela tag
+if [ ! -f "$SRC_DIR/go.mod" ] && [ -f "$SRC_DIR/compozy-config.toml.example" ]; then
+  die "A ref '$REF' pertence à v1.x (baseada em Compozy). Para instalá-la, execute o instalador da própria tag: curl -fsSL https://raw.githubusercontent.com/$REPO/$REF/install.sh | bash -s -- --ref $REF"
 fi
 
 # filtra prompts realmente presentes na fonte (mantém --ref compatível com tags antigas)
@@ -413,6 +427,7 @@ isolated_skill_body() { # isolated_skill_body <name> — skills 04/07/08 para Co
   local name="$1" aname codex_ref
   aname="$(agent_name "$name")"
   codex_ref=".codex/agents/$aname.toml"
+  # shellcheck disable=SC2088
   [ "$SCOPE" = "global" ] && codex_ref="~/.codex/agents/$aname.toml"
   cat <<EOF
 Execute uma etapa de verificação do fluxo SDD (Spec-Driven Development).
@@ -591,14 +606,26 @@ has_tool antigravity && install_antigravity
 if [ "$SCOPE" = "project" ]; then
   info "Estrutura SDD do projeto em $PROJECT_DIR"
   run mkdir -p "$PROJECT_DIR/sdd/contratos" "$PROJECT_DIR/sdd/incrementos" \
-               "$PROJECT_DIR/sdd/historico" "$PROJECT_DIR/.compozy/tasks"
-  if [ ! -f "$PROJECT_DIR/.compozy/config.toml" ]; then
-    if [ -f "$SRC_DIR/compozy-config.toml.example" ]; then
-      run cp "$SRC_DIR/compozy-config.toml.example" "$PROJECT_DIR/.compozy/config.toml"
-      note_done ".compozy/config.toml criado a partir do exemplo"
-    else
-      warn "compozy-config.toml.example ausente na fonte; .compozy/config.toml não foi criado"
+               "$PROJECT_DIR/sdd/historico"
+  if [ ! -f "$PROJECT_DIR/sdd/config.toml" ]; then
+    if [ -f "$SRC_DIR/sdd-config.toml.example" ]; then
+      run cp "$SRC_DIR/sdd-config.toml.example" "$PROJECT_DIR/sdd/config.toml"
+      note_done "sdd/config.toml criado a partir do exemplo"
     fi
+  fi
+
+  # garante que .sdd-logs/ não seja versionado no git (logs podem conter saída sensível)
+  gitignore_file="$PROJECT_DIR/.gitignore"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '\033[2m[dry-run]\033[0m garantiria .sdd-logs/ em %s\n' "$gitignore_file"
+  elif [ ! -f "$gitignore_file" ] || ! grep -qxF '.sdd-logs/' "$gitignore_file"; then
+    {
+      if [ -f "$gitignore_file" ] && [ -s "$gitignore_file" ]; then
+        tail -c1 "$gitignore_file" | grep -q '^$' || echo
+      fi
+      echo '.sdd-logs/'
+    } >>"$gitignore_file"
+    ok ".sdd-logs/ registrado no .gitignore"
   fi
 
   # bloco idempotente no AGENTS.md da raiz
@@ -656,83 +683,100 @@ EOF
   fi
 fi
 
-# --------------------------------------------------- 4. Compozy
+# --------------------------------------------------- 4. CLI sdd (Go + Bubble Tea)
 
-install_compozy() {
-  if command -v compozy >/dev/null 2>&1; then
-    ok "compozy já instalado: $(compozy --version 2>/dev/null | head -n1 || echo 'versão desconhecida')"
-    return 0
+install_sdd_cli() {
+  local bindir="$HOME/.local/bin"
+  local target="$bindir/sdd"
+  local build_ver="$REF"
+  if [ -d "$SRC_DIR/.git" ]; then
+    build_ver="$(git -C "$SRC_DIR" describe --tags --always --dirty 2>/dev/null || echo "$REF")"
   fi
-  info "Instalando Compozy CLI"
-  # fontes corretas (o site oficial lista fontes erradas; NÃO use 'npx compozy'
-  # nem o tap 'compozy/tap' — ver github.com/compozy/compozy)
-  if command -v brew >/dev/null 2>&1; then
-    run brew install compozy/compozy/compozy; return $?
+
+  info "Instalando CLI sdd em $target"
+
+  # 1. Se a fonte contém go.mod e Go está disponível, tenta compilar direto; em falha, cai no download da release
+  if [ -f "$SRC_DIR/go.mod" ] && [ -f "$SRC_DIR/cmd/sdd/main.go" ] && command -v go >/dev/null 2>&1; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      printf '\033[2m[dry-run]\033[0m compilaria %s a partir de %s (%s)\n' "$target" "$SRC_DIR" "$build_ver"
+      return 0
+    fi
+    mkdir -p "$bindir"
+    if ( cd "$SRC_DIR" && go build -trimpath -ldflags "-s -w -X main.version=$build_ver" -o "$target" ./cmd/sdd ) && [ -x "$target" ]; then
+      case ":$PATH:" in
+        *":$bindir:"*) : ;;
+        *) warn "adicione $bindir ao PATH para usar o comando sdd" ;;
+      esac
+      ok "sdd compilado e instalado em $target ($("$target" version 2>/dev/null || echo "$build_ver"))"
+      return 0
+    fi
+    warn "go build falhou; tentando baixar binário pré-compilado da release..."
   fi
-  if command -v npm >/dev/null 2>&1; then
-    run npm install -g @compozy/cli; return $?
-  fi
-  if command -v go >/dev/null 2>&1; then
-    run go install github.com/compozy/compozy/cmd/compozy@latest; return $?
-  fi
-  # fallback: binário de release com verificação de checksum
-  local os arch ver base asset bindir dl bin
+
+  # 2. Fallback sem Go (ou falha no build): baixa binário de release do GitHub com checksum obrigatório
+  local os arch ver base asset dl bin
   case "$(uname -s)" in
     Linux)  os=linux ;;
     Darwin) os=darwin ;;
-    *) warn "SO não suportado para download de binário; instale manualmente: https://github.com/compozy/compozy"; return 1 ;;
+    *) warn "SO não suportado para binário pré-compilado; instale Go e compile ./cmd/sdd"; return 1 ;;
   esac
   case "$(uname -m)" in
-    x86_64|amd64)  arch=x86_64 ;;
+    x86_64|amd64)  arch=amd64 ;;
     aarch64|arm64) arch=arm64 ;;
-    *) warn "arquitetura não suportada; instale manualmente"; return 1 ;;
+    *) warn "arquitetura não suportada para binário pré-compilado"; return 1 ;;
   esac
   if [ "$DRY_RUN" -eq 1 ]; then
-    printf '\033[2m[dry-run]\033[0m baixaria a última release de compozy (%s_%s) com verificação de checksum\n' "$os" "$arch"
+    printf '\033[2m[dry-run]\033[0m baixaria release de sdd (%s_%s) de %s com verificação de checksum\n' "$os" "$arch" "$REPO"
     return 0
   fi
-  ver="$(curl -fsSL https://api.github.com/repos/compozy/compozy/releases/latest \
-        | grep -o '"tag_name": *"[^"]*"' | head -n1 | sed 's/.*"\(v[^"]*\)".*/\1/')" || ver=""
-  [ -n "$ver" ] || { warn "não foi possível descobrir a versão mais recente do compozy"; return 1; }
-  base="https://github.com/compozy/compozy/releases/download/$ver"
-  asset="compozy_${ver#v}_${os}_${arch}.tar.gz"
+
+  command -v curl >/dev/null 2>&1 || { warn "curl necessário para baixar binário sdd"; return 1; }
+  command -v tar  >/dev/null 2>&1 || { warn "tar necessário para extrair binário sdd"; return 1; }
+
+  ver=""
+  if [ "$REF_EXPLICIT" -eq 1 ]; then
+    case "$REF" in
+      v[0-9]*.*|[0-9]*.*.*) ver="$REF" ;;
+      *) warn "ref '$REF' não é uma tag semver; usando a última release publicada de $REPO para o binário sdd" ;;
+    esac
+  fi
+  if [ -z "$ver" ]; then
+    ver="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
+          | grep -o '"tag_name": *"[^"]*"' | head -n1 | sed 's/.*"\([^"]*\)".*/\1/')" || ver=""
+  fi
+  [ -n "$ver" ] || { warn "nenhuma release pré-compilada encontrada em $REPO; instale Go para compilar sdd"; return 1; }
+
+  base="https://github.com/$REPO/releases/download/$ver"
+  asset="sdd_${ver#v}_${os}_${arch}.tar.gz"
   dl="$(mktemp -d)"
-  curl -fsSL "$base/$asset" -o "$dl/$asset" || { warn "falha ao baixar $asset"; rm -rf "$dl"; return 1; }
-  if curl -fsSL "$base/checksums.txt" -o "$dl/checksums.txt" 2>/dev/null; then
-    if command -v sha256sum >/dev/null 2>&1; then
-      ( cd "$dl" && grep " $asset\$" checksums.txt | sha256sum -c - ) \
-        || { warn "checksum inválido para $asset — abortando"; rm -rf "$dl"; return 1; }
-    elif command -v shasum >/dev/null 2>&1; then
-      ( cd "$dl" && grep " $asset\$" checksums.txt | shasum -a 256 -c - ) \
-        || { warn "checksum inválido para $asset — abortando"; rm -rf "$dl"; return 1; }
-    else
-      warn "nenhuma ferramenta de checksum (sha256sum/shasum) disponível — abortando por segurança"
-      rm -rf "$dl"; return 1
-    fi
+  curl -fsSL "$base/$asset" -o "$dl/$asset" || { warn "falha ao baixar $asset ($base/$asset)"; rm -rf "$dl"; return 1; }
+  curl -fsSL "$base/checksums.txt" -o "$dl/checksums.txt" \
+    || { warn "checksums.txt indisponível em $base — abortando instalação do binário por segurança"; rm -rf "$dl"; return 1; }
+  if command -v sha256sum >/dev/null 2>&1; then
+    ( cd "$dl" && grep " $asset\$" checksums.txt | sha256sum -c - ) \
+      || { warn "checksum inválido para $asset — abortando"; rm -rf "$dl"; return 1; }
+  elif command -v shasum >/dev/null 2>&1; then
+    ( cd "$dl" && grep " $asset\$" checksums.txt | shasum -a 256 -c - ) \
+      || { warn "checksum inválido para $asset — abortando"; rm -rf "$dl"; return 1; }
   else
-    warn "checksums.txt indisponível; prosseguindo sem verificação"
+    warn "sha256sum/shasum indisponível — abortando por segurança"
+    rm -rf "$dl"; return 1
   fi
   tar -xzf "$dl/$asset" -C "$dl" || { warn "falha ao extrair $asset"; rm -rf "$dl"; return 1; }
-  bin="$(find "$dl" -maxdepth 2 -type f -name compozy | head -n1)"
-  [ -n "$bin" ] || { warn "binário compozy não encontrado no asset"; rm -rf "$dl"; return 1; }
-  bindir="$HOME/.local/bin"
+  bin="$(find "$dl" -maxdepth 2 -type f -name sdd | head -n1)"
+  [ -n "$bin" ] || { warn "binário sdd não encontrado no asset"; rm -rf "$dl"; return 1; }
   mkdir -p "$bindir"
-  install -m 0755 "$bin" "$bindir/compozy" || { warn "falha ao instalar em $bindir"; rm -rf "$dl"; return 1; }
+  install -m 0755 "$bin" "$target" || { warn "falha ao instalar em $bindir"; rm -rf "$dl"; return 1; }
   rm -rf "$dl"
-  [ -x "$bindir/compozy" ] || { warn "instalação do compozy não confirmada"; return 1; }
   case ":$PATH:" in
     *":$bindir:"*) : ;;
-    *) warn "adicione $bindir ao PATH para usar o compozy" ;;
+    *) warn "adicione $bindir ao PATH para usar o comando sdd" ;;
   esac
-  ok "compozy instalado em $bindir/compozy"
+  ok "sdd instalado em $target ($("$target" version 2>/dev/null || echo "$ver"))"
 }
 
-if [ "$INSTALL_COMPOZY" -eq 1 ]; then
-  install_compozy || warn "Compozy não foi instalado; o fluxo SDD funciona, mas a execução de tasks depende dele."
-  echo
-  info "Próximo passo do Compozy (uma vez): compozy setup --all"
-  info "  (instala as skills internas do Compozy nos agentes detectados;"
-  info "   'compozy tasks run' bloqueia sem isso)"
+if [ "$INSTALL_CLI" -eq 1 ]; then
+  install_sdd_cli || warn "CLI sdd não foi instalada; instale Go e compile ./cmd/sdd ou baixe uma release v2+ para habilitar 'sdd validate' e 'sdd run'."
 fi
 
 # --------------------------------------------------- resumo
@@ -746,7 +790,7 @@ has_tool opencode    && echo "  opencode          : $OPENCODE_CMDS/$PREFIX-*.md 
 has_tool antigravity && echo "  antigravity       : $ANTIGRAVITY_SKILLS/$PREFIX-* + agents $ANTIGRAVITY_AGENTS/$PREFIX-*.md"
 echo "  agents isolados   : $PREFIX-auditor-especificacao, $PREFIX-revisor-implementacao, $PREFIX-qa"
 if [ "$SCOPE" = "project" ]; then
-  echo "  projeto           : sdd/{contratos,incrementos,historico} + .compozy/"
+  echo "  projeto           : sdd/{config.toml,contratos,incrementos,historico}"
   if [ "$HAS_CONTEXTO" -eq 1 ] && [ -f "$SRC_DIR/discovery-requisitos.md" ]; then
     echo "  sob demanda       : sdd/contexto-projeto.md ($PREFIX-instalar-rules-skills) e sdd/discovery/ ($PREFIX-discovery)"
   elif [ "$HAS_CONTEXTO" -eq 1 ]; then

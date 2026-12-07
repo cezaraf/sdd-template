@@ -16,7 +16,7 @@ Leia o Contexto canônico do incremento (ver `_comum.md`). Entradas adicionais
 específicas deste prompt:
 
 ```text
-.compozy/tasks/[feature]/auditoria-especificacao.md   (se existir)
+sdd/incrementos/[feature]/auditoria-especificacao.md  (se existir)
 git status --short, git diff, git diff --staged       (se houver git)
 ```
 
@@ -28,7 +28,7 @@ Obrigatoriedade de PRD/TechSpec por trilha: ver `_comum.md`.
 aprovado sem achados:
 
 ```text
-.compozy/tasks/[feature]/reviews-001/review-report.md
+sdd/incrementos/[feature]/reviews/review-report.md
 ```
 
 O relatório deve conter `Status: APROVADO` ou `Status: REPROVADO`, os gates
@@ -36,15 +36,11 @@ executados e o resultado de cada um. Quando houver achados, registre issues
 individuais que complementam o relatório:
 
 ```text
-.compozy/tasks/[feature]/reviews-001/issue_NNN.md
+sdd/incrementos/[feature]/reviews/issue_NNN.md
 ```
 
-Para reviews externos, prefira:
-
-```bash
-compozy reviews fetch [feature] --provider [provider] --pr [numero]
-compozy reviews fix [feature] --ide codex --stream
-```
+Para comentários de PR externos, consulte via CLI do provedor (ex.: `gh pr view`
+ou `gh api`) e registre os achados aplicáveis no formato abaixo.
 
 ## Etapas
 
@@ -65,6 +61,31 @@ compozy reviews fix [feature] --ide codex --stream
 9. Verifique que `sdd/contratos/` não foi alterado antes do fechamento, salvo se a task
    for explicitamente de fechamento.
 10. Rode os gates obrigatórios do projeto ou registre limitação objetiva.
+
+## Formato de `review-report.md`
+
+Use um único valor em maiúsculas na linha `- Status:` (`APROVADO` ou `REPROVADO`), pois a CLI `sdd validate --pre-consolidate` valida exatamente esse campo:
+
+```markdown
+# Relatório de review — [feature]
+
+## Resumo
+
+- Status: APROVADO
+- Data: YYYY-MM-DD
+- Escopo revisado: [diff acumulado do incremento | task_NN]
+
+## Gates executados
+
+| Gate | Comando | Resultado | Observação |
+| --- | --- | --- | --- |
+| Validação SDD | `sdd validate [feature]` | PASSOU / FALHOU | |
+| Testes / lint / build | | PASSOU / FALHOU | |
+
+## Achados
+
+- [Nenhum achado bloqueante | lista resumida apontando para `reviews/issue_NNN.md`]
+```
 
 ## Formato de issue de review
 

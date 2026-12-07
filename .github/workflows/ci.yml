@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Check formatting (gofmt)
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Arquivos Go fora do padrão gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Go tests (with race detector)
+        run: go test -race ./...
+
+      - name: Cross-compile check (darwin & windows)
+        run: |
+          GOOS=darwin  GOARCH=arm64 go build ./cmd/sdd
+          GOOS=windows GOARCH=amd64 go build ./cmd/sdd
+          rm -f sdd sdd.exe
+
+      - name: Shell syntax & lint
+        run: |
+          bash -n install.sh
+          shellcheck -S warning install.sh

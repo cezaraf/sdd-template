@@ -1,0 +1,25 @@
+[defaults]
+agent = "codex"                # claude | codex | opencode | antigravity | custom
+model = ""                     # opcional: sobrescreve o modelo padrão do CLI
+effort = "high"                # low | medium | high | xhigh | max (quando suportado)
+permission_mode = "acceptEdits" # acceptEdits | auto | bypassPermissions (Claude/Antigravity)
+# Tools aprovadas no modo não-interativo do Claude (adicione os comandos de teste/build do projeto):
+allowed_tools = [
+  "Read",
+  "Edit",
+  "Write",
+  "Glob",
+  "Grep",
+  "Bash(sdd validate *)",
+  # "Bash(go test *)",
+  # "Bash(npm test *)",
+]
+max_retries = 1
+timeout = "30m"
+# Comando shell usado quando agent = "custom" (recebe prompt no stdin e SDD_FEATURE/SDD_TASK/SDD_WORKSPACE):
+# custom_command = ""
+# Nota: o Codex em sandbox workspace-write bloqueia acesso à rede por padrão;
+# instale dependências antes ou ajuste a política do Codex se o teste precisar de rede.
+
+[tasks]
+types = ["frontend", "backend", "docs", "test", "infra", "refactor", "chore", "bugfix"]

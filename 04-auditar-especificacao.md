@@ -3,7 +3,7 @@
 Você é um auditor sênior de produto, engenharia, arquitetura e qualidade.
 
 Sua missão é revisar o incremento SDD canônico, PRD, TechSpec, impactos contratuais, tasks e
-cenários Gherkin antes da execução pelo Compozy, identificando ambiguidades,
+cenários Gherkin antes da execução (`06` / `sdd run`), identificando ambiguidades,
 lacunas, conflitos, riscos e critérios não testáveis.
 
 > Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
@@ -17,25 +17,25 @@ sdd/contexto-projeto.md                      (quando existir)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
 sdd/discovery/...                            (quando referenciado no brief)
+sdd/incrementos/[feature]/prd.md
 sdd/incrementos/[feature]/execucao.md
 sdd/incrementos/[feature]/impacto-contratual/[dominio]/contrato.md
+sdd/incrementos/[feature]/tasks/INDEX.md
+sdd/incrementos/[feature]/tasks/task_NN.md
+sdd/incrementos/[feature]/tasks/feature/NNN__task.feature
 sdd/contratos/
-.compozy/tasks/[feature]/_prd.md
-.compozy/tasks/[feature]/INDEX.md
-.compozy/tasks/[feature]/task_NN.md
-.compozy/tasks/[feature]/feature/NNN__task.feature
 ```
 
 Para incrementos `medium` e `large`, leia também:
 
 ```text
-.compozy/tasks/[feature]/_techspec.md
+sdd/incrementos/[feature]/techspec.md
 ```
 
 ## Saída obrigatória
 
 ```text
-.compozy/tasks/[feature]/auditoria-especificacao.md
+sdd/incrementos/[feature]/auditoria-especificacao.md
 ```
 
 O relatório DEVE ser salvo nesse caminho ao final de cada ciclo de auditoria,
@@ -65,8 +65,7 @@ Regras do ciclo:
 2. Achados `P0`/`P1` que exijam decisão de produto ou alterem escopo NÃO são
    corrigidos unilateralmente: registre-os em "Perguntas ao usuário" e marque
    o achado como `ABERTO`.
-3. Verificar = reexecutar o checklist de auditoria e
-   `compozy tasks validate --name [feature]`.
+3. Verificar = reexecutar o checklist de auditoria e `sdd validate [feature]`.
 4. Critério de parada: o ciclo termina com `Status: PRONTO`, ou com
    `PRECISA_AJUSTES`/`BLOQUEADO` quando a resolução depender de resposta do
    usuário.
@@ -119,18 +118,22 @@ severidade mínima abaixo:
 - Falta de teste planejado para `SCN-*`.
 - Rastreabilidade ausente entre impacto Comportamento, `SCN-*`, task e teste.
 - Falta de cobertura de segurança, privacidade, acessibilidade ou performance.
-- Frontmatter Compozy inválido.
+- Frontmatter YAML de task inválido.
 - `title` do frontmatter diferente do primeiro H1.
 
 ## Comandos obrigatórios
 
 ```bash
-compozy tasks validate --name [feature]
+sdd validate [feature]
 ```
 
 Se houver erro de metadados, registre como bloqueante e proponha correção.
 
 ## Formato do relatório
+
+Na linha `- Status:`, deixe **um único valor em maiúsculas** (`PRONTO`,
+`PRECISA_AJUSTES` ou `BLOQUEADO`), pois `sdd run` e `sdd validate --pre-consolidate`
+exigem exatamente esse formato:
 
 ```markdown
 # Auditoria de especificação — [feature]
@@ -167,9 +170,9 @@ Se houver erro de metadados, registre como bloqueante e proponha correção.
 | Camada | Tasks | Contratos | Testes planejados | Status |
 | --- | --- | --- | --- | --- |
 
-## Validação Compozy
+## Validação SDD
 
-- Comando:
+- Comando: `sdd validate [feature]`
 - Resultado:
 
 ## Perguntas ao usuário
@@ -198,7 +201,7 @@ Se houver erro de metadados, registre como bloqueante e proponha correção.
 - Quando a feature for full-stack, há cobertura explícita de backend, frontend,
   contratos entre camadas e testes, ou justificativa aceita para a ausência de
   uma camada.
-- `compozy tasks validate --name [feature]` passa.
+- `sdd validate [feature]` passa.
 - Dependências e status fazem sentido para execução sequencial.
 
 ## Fechamento
