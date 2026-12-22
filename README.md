@@ -331,7 +331,7 @@ curl -fsSL .../install.sh | bash -s -- --dry-run
 curl -fsSL .../install.sh | bash -s -- --uninstall
 
 # versão/branch específico; fork próprio
-curl -fsSL .../install.sh | bash -s -- --ref 2.0.0
+curl -fsSL .../install.sh | bash -s -- --ref 3.0.0
 SDD_REPO=usuario/meu-fork curl -fsSL .../install.sh | bash
 ```
 
@@ -368,11 +368,58 @@ própria CLI, além da entrada no `.gitignore` do projeto). Códigos de saída d
 CLI: `0` (sucesso/pausa limpa), `1` (falha de validação ou execução), `2` (uso
 ou configuração inválida) e `130` (interrompido via `q`/`Ctrl+C`/`SIGINT`).
 
-Para execução headless (`claude` / `antigravity`), configure `permission_mode` e
-`allowed_tools` em `sdd/config.toml` (veja `sdd-config.toml.example`) liberando
-os comandos de gate do projeto (ex.: `Bash(npm test *)`, `Bash(go test *)`,
-`Bash(sdd validate *)`). No `codex`, o sandbox `workspace-write` bloqueia acesso
-à rede por padrão — pré-instale dependências antes de rodar `sdd run`.
+### Execução via ACP
+
+O `sdd run` conduz todos os agentes pelo
+[Agent Client Protocol](https://agentclientprotocol.com) (ACP v1): sobe o agente
+como servidor ACP em stdio, abre uma sessão nova por tentativa, configura modelo,
+esforço e modo, envia o prompt da task e acompanha mensagens, tools, plano e
+pedidos de permissão. No timeout ou ao abortar, envia `session/cancel` antes de
+encerrar o processo.
+
+| `--agent` | Servidor ACP | Requisito |
+| --- | --- | --- |
+| `claude` | `claude-agent-acp` do PATH ou, se ausente, `npx -y @agentclientprotocol/claude-agent-acp` | Node.js e login no Claude Code |
+| `codex` | `codex-acp` do PATH ou, se ausente, `npx -y @agentclientprotocol/codex-acp` | Node.js e login no Codex |
+| `opencode` | `opencode acp` | OpenCode com suporte a ACP |
+| `antigravity` | `agy acp` | Antigravity CLI com suporte a ACP |
+| `custom` | `custom_command` / `--cmd` | comando que inicie um servidor ACP em stdio |
+
+O `npx` usa uma versão fixada no código do `sdd`; instale o adaptador com
+`npm install -g` para usar outra versão ou evitar o download na primeira execução.
+
+`--model` aceita os valores que o agente anuncia na sessão (se o valor não
+existir, o erro lista as opções). Um `effort` não suportado gera só um aviso.
+
+Não há humano para aprovar permissões, então o `sdd` responde aos pedidos do
+agente conforme `sdd/config.toml` (veja `sdd-config.toml.example`):
+
+| `permission_mode` | Resposta aos pedidos de permissão |
+| --- | --- |
+| `acceptEdits` | aprova edições dentro do workspace e o que estiver em `allowed_tools`; nega o resto |
+| `auto` | mesma regra, com o modo automático do agente quando existir (`claude`, `codex`) |
+| `bypassPermissions` | aprova tudo |
+| `plan` | nega tudo (somente leitura) |
+
+Libere em `allowed_tools` os comandos de gate do projeto (ex.: `Bash(npm test *)`,
+`Bash(go test *)`, `Bash(sdd validate *)`). Em comandos compostos, cada parte
+precisa estar liberada. O prompt avisa o agente dessa política, e uma recusa não
+encerra a task: se ela interromper o turno, o `sdd` retoma a mesma sessão. As
+permissões negadas aparecem no log e na mensagem de falha da task.
+
+> `allowed_tools` só decide o que o agente **pergunta**. OpenCode e Antigravity
+> executam sem perguntar o que a configuração deles já libera; para restringir,
+> ajuste as permissões no próprio agente. No `codex`, o sandbox `workspace-write`
+> bloqueia rede por padrão — pré-instale dependências antes de rodar `sdd run`.
+
+Para conferir a integração com os agentes reais (fila com gate, modos de permissão
+e aborto), por exemplo após atualizar um deles, rode o teste abaixo. Ele consome a
+cota das contas logadas e por isso não roda no CI:
+
+```bash
+SDD_LIVE_AGENTS=claude,codex,opencode,antigravity \
+  go test ./internal/runner -run TestLive -v -timeout 40m
+```
 
 ## Como Usar As Skills E Os Agents
 

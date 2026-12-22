@@ -1,9 +1,9 @@
 [defaults]
 agent = "codex"                # claude | codex | opencode | antigravity | custom
-model = ""                     # opcional: sobrescreve o modelo padrão do CLI
+model = ""                     # opcional: um dos modelos anunciados pelo agente na sessão ACP
 effort = "high"                # low | medium | high | xhigh | max (quando suportado)
-permission_mode = "acceptEdits" # acceptEdits | auto | bypassPermissions (Claude/Antigravity)
-# Tools aprovadas no modo não-interativo do Claude (adicione os comandos de teste/build do projeto):
+permission_mode = "acceptEdits" # acceptEdits | auto | bypassPermissions | plan
+# Pedidos de permissão do agente que o sdd aprova sozinho (adicione os comandos de teste/build do projeto):
 allowed_tools = [
   "Read",
   "Edit",
@@ -16,8 +16,9 @@ allowed_tools = [
 ]
 max_retries = 1
 timeout = "30m"
-# Comando shell usado quando agent = "custom" (recebe prompt no stdin e SDD_FEATURE/SDD_TASK/SDD_WORKSPACE):
-# custom_command = ""
+# Comando que inicia um servidor ACP em stdio quando agent = "custom"
+# (recebe SDD_FEATURE/SDD_TASK/SDD_WORKSPACE no ambiente):
+# custom_command = "meu-agente acp"
 # Nota: o Codex em sandbox workspace-write bloqueia acesso à rede por padrão;
 # instale dependências antes ou ajuste a política do Codex se o teste precisar de rede.
 

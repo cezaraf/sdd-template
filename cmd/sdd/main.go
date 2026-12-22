@@ -68,7 +68,8 @@ Subcomandos:
              cenários @SCN-* únicos e (com --pre-consolidate) gates do passo 10.
   status     Mostra progresso, próxima task elegível e estado dos gates.
   run        Executa tasks pendentes em sessões frescas (Ralph Loop) com TUI
-             interativa ou --stream em claude, codex, opencode ou antigravity.
+             interativa ou --stream, conduzindo claude, codex, opencode ou
+             antigravity via ACP (Agent Client Protocol).
 `)
 }
 
@@ -351,12 +352,12 @@ func buildStatusView(root, feature string, includeTasks bool) (statusFeatureView
 
 func cmdRun(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
-	agentFlag := fs.String("agent", "", "Agente CLI: claude, codex, opencode, antigravity ou custom")
-	modelFlag := fs.String("model", "", "Modelo a passar ao CLI")
+	agentFlag := fs.String("agent", "", "Agente ACP: claude, codex, opencode, antigravity ou custom")
+	modelFlag := fs.String("model", "", "Modelo da sessão ACP (um dos valores anunciados pelo agente)")
 	effortFlag := fs.String("effort", "", "Esforço de raciocínio (low, medium, high, xhigh, max)")
 	permFlag := fs.String("permission-mode", "", "Política de permissão (acceptEdits, auto, bypassPermissions)")
-	allowedFlag := fs.String("allowed-tools", "", "Lista separada por vírgula de tools permitidas (Claude)")
-	cmdFlag := fs.String("cmd", "", "Comando shell customizado (usado com --agent custom)")
+	allowedFlag := fs.String("allowed-tools", "", "Lista separada por vírgula de tools permitidas (ex.: Read,Bash(go test *))")
+	cmdFlag := fs.String("cmd", "", "Comando que inicia um servidor ACP em stdio (usado com --agent custom)")
 	retriesFlag := fs.Int("max-retries", -1, "Tentativas extras por task em caso de falha")
 	timeoutFlag := fs.String("timeout", "", "Timeout por tentativa (ex.: 30m)")
 	onlyFlag := fs.String("only", "", "Executar apenas uma task específica (ex.: task_02)")
@@ -464,6 +465,7 @@ func cmdRun(args []string) int {
 		OnlyTask:      strings.TrimSpace(*onlyFlag),
 		DryRun:        *dryRunFlag,
 		SkipAuditGate: *skipAuditFlag,
+		ClientVersion: version,
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), shutdownSignals()...)

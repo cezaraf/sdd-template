@@ -58,7 +58,7 @@ func BuildTaskPrompt(workspaceRoot, feature string, task increment.Task, attempt
 	fmt.Fprintf(&b, "2. Leia o contexto canônico do incremento em `%s/` (incluindo `incremento.yaml`, `brief.md`, `prd.md`, `techspec.md` se existir, `auditoria-especificacao.md`, `impacto-contratual/`, `tasks/INDEX.md`, `%s` e o `.feature` relacionado).\n", incRel, taskRel)
 	fmt.Fprintf(&b, "3. Implemente APENAS o escopo de `%s` (%s), rode todos os testes/gates aplicáveis do projeto.\n", task.ID, task.Title)
 	fmt.Fprintf(&b, "4. Só após os gates verdes: atualize `status: completed` em `%s`, marque a task em `%s/execucao.md` e `%s/tasks/INDEX.md`, e execute `sdd validate %s`.\n", taskRel, incRel, incRel, feature)
-	b.WriteString("5. Não execute outras tasks nesta sessão. Não faça commit, push ou PR.\n")
+	b.WriteString("5. Não execute outras tasks nesta sessão. Não faça commit, push ou PR. Ignore `.sdd-logs/` (logs desta execução).\n")
 
 	if attempt > 1 && strings.TrimSpace(previousErr) != "" {
 		fmt.Fprintf(&b, "\n## Correção obrigatória (tentativa %d)\n\n", attempt)
@@ -70,3 +70,43 @@ func BuildTaskPrompt(workspaceRoot, feature string, task increment.Task, attempt
 
 	return b.String()
 }
+
+// permissionNotice explains the automatic permission policy. Agents report a
+// rejection as "the user refused" and give up on the task unless they know that
+// nobody is watching and which commands pass.
+func permissionNotice(spec AgentSpec) string {
+	mode := normalizePermissionMode(spec.PermissionMode)
+	if mode == permBypass || mode == permPlan {
+		return ""
+	}
+	var commands []string
+	for _, rule := range spec.AllowedTools {
+		rule = strings.TrimSpace(rule)
+		if rule == "Bash" {
+			commands = []string{"`*`"}
+			break
+		}
+		if pattern, ok := strings.CutPrefix(rule, "Bash("); ok {
+			commands = append(commands, "`"+strings.TrimSuffix(pattern, ")")+"`")
+		}
+	}
+
+	var b strings.Builder
+	b.WriteString("\n## Permissões desta sessão\n\n")
+	b.WriteString("Esta sessão é autônoma: não há uma pessoa para responder perguntas, e os pedidos de permissão são respondidos por uma política automática. Uma recusa significa que a chamada está fora da política, não que o usuário mandou parar.\n\n")
+	if NormalizeAgent(spec.Name) == "claude" {
+		// Claude asks before each shell command and has its own file tools.
+		b.WriteString("- Leia, busque e edite arquivos do workspace com as ferramentas próprias de arquivo, não com comandos de shell.\n")
+		b.WriteString("- Rode um comando por chamada, sem juntar outros com `&&`, `;`, laços ou redirecionamentos: se uma parte não estiver liberada, a chamada inteira é recusada.\n")
+	} else {
+		// The others run most commands under their own sandbox or settings.
+		b.WriteString("- Use suas ferramentas normalmente, inclusive o shell para ler e editar arquivos do workspace.\n")
+	}
+	if len(commands) > 0 {
+		fmt.Fprintf(&b, "- Comandos de shell sempre aprovados quando houver pedido de permissão (`*` = quaisquer argumentos): %s. A lista não define os gates da task: rode só os que se aplicam.\n", strings.Join(commands, ", "))
+	}
+	b.WriteString("- Se uma chamada com um comando aprovado for recusada, repita só esse comando e continue a task. Não tente contornar a recusa dos demais; se um deles for indispensável, deixe a task pendente e diga qual comando faltou.\n")
+	return b.String()
+}
+
+const resumePrompt = "A última chamada foi recusada pela política automática de permissões e isso interrompeu o turno. Não foi uma ordem do usuário para parar: continue a mesma task de onde parou, sem insistir nessa chamada. Se ela for indispensável, deixe a task pendente e diga qual comando faltou."

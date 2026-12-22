@@ -1,7 +1,7 @@
 # 06 — Executar task
 
 Este prompt é um guia para execução manual ou por agente. Para execução em lote
-(Ralph Loop com TUI interativa, uma sessão fresca por task), use a CLI `sdd`:
+(Ralph Loop com TUI interativa, uma sessão ACP fresca por task), use a CLI `sdd`:
 
 ```bash
 sdd run [feature] --agent codex        # claude | codex | opencode | antigravity

@@ -2,8 +2,8 @@ package runner
 
 import (
 	"fmt"
+	"os/exec"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -21,9 +21,8 @@ type AgentSpec struct {
 }
 
 type CommandSpec struct {
-	Bin      string
-	Args     []string
-	UseStdin bool
+	Bin  string
+	Args []string
 }
 
 func (c CommandSpec) Display() string {
@@ -53,102 +52,103 @@ func NormalizeAgent(name string) string {
 	return n
 }
 
-func BuildCommand(spec AgentSpec, workspaceRoot, prompt string) (CommandSpec, error) {
-	agent := NormalizeAgent(spec.Name)
-	if !slices.Contains(SupportedAgents, agent) {
-		return CommandSpec{}, fmt.Errorf("agente inválido %q (válidos: %s)", spec.Name, strings.Join(SupportedAgents, ", "))
-	}
+// Versões fixadas dos adaptadores ACP oficiais, usadas quando o binário do
+// adaptador não está no PATH. Um binário instalado globalmente tem precedência.
+const (
+	claudeACPPackage = "@agentclientprotocol/claude-agent-acp@0.119.2"
+	codexACPPackage  = "@agentclientprotocol/codex-acp@2.17.0"
+)
 
-	switch agent {
+var lookPath = exec.LookPath
+
+// npmAdapterCommand prefers an installed adapter binary and falls back to npx.
+func npmAdapterCommand(bin, pkg string) CommandSpec {
+	if _, err := lookPath(bin); err == nil {
+		return CommandSpec{Bin: bin}
+	}
+	return CommandSpec{Bin: "npx", Args: []string{"-y", pkg}}
+}
+
+// BuildCommand returns the command that starts the agent as an ACP server on
+// stdio. Prompt, model, effort, mode and extra dirs travel over the protocol.
+func BuildCommand(spec AgentSpec) (CommandSpec, error) {
+	switch NormalizeAgent(spec.Name) {
 	case "claude":
-		permMode := strings.TrimSpace(spec.PermissionMode)
-		if permMode == "" {
-			permMode = "acceptEdits"
-		}
-		args := []string{"-p", "--no-session-persistence", "--permission-mode", permMode}
-		if permMode != "bypassPermissions" && len(spec.AllowedTools) > 0 {
-			args = append(args, "--allowedTools", strings.Join(spec.AllowedTools, ","))
-		}
-		for _, dir := range spec.ExtraDirs {
-			if strings.TrimSpace(dir) != "" {
-				args = append(args, "--add-dir", dir)
-			}
-		}
-		if spec.Model != "" {
-			args = append(args, "--model", spec.Model)
-		}
-		if spec.Effort != "" {
-			args = append(args, "--effort", spec.Effort)
-		}
-		return CommandSpec{Bin: "claude", Args: args, UseStdin: true}, nil
+		return npmAdapterCommand("claude-agent-acp", claudeACPPackage), nil
 
 	case "codex":
-		args := []string{"exec", "--ephemeral", "-s", "workspace-write"}
-		if spec.Model != "" {
-			args = append(args, "-m", spec.Model)
-		}
-		if spec.Effort != "" {
-			args = append(args, "-c", "model_reasoning_effort="+spec.Effort)
-		}
-		if workspaceRoot != "" {
-			args = append(args, "-C", workspaceRoot)
-		}
-		for _, dir := range spec.ExtraDirs {
-			if strings.TrimSpace(dir) != "" {
-				args = append(args, "--add-dir", dir)
-			}
-		}
-		args = append(args, "-")
-		return CommandSpec{Bin: "codex", Args: args, UseStdin: true}, nil
+		return npmAdapterCommand("codex-acp", codexACPPackage), nil
 
 	case "opencode":
-		args := []string{"run", "--auto"}
-		if spec.Model != "" {
-			args = append(args, "--model", spec.Model)
-		}
-		args = append(args, "--", prompt)
-		return CommandSpec{Bin: "opencode", Args: args, UseStdin: false}, nil
+		return CommandSpec{Bin: "opencode", Args: []string{"acp"}}, nil
 
 	case "antigravity":
-		mode := "accept-edits"
-		extraBypass := false
-		switch strings.ToLower(strings.TrimSpace(spec.PermissionMode)) {
-		case "auto":
-			mode = "auto"
-		case "bypasspermissions", "bypass":
-			mode = "auto"
-			extraBypass = true
-		case "plan":
-			mode = "plan"
-		}
-		args := []string{"-p", "--mode", mode}
-		if extraBypass {
+		args := []string{"acp"}
+		if normalizePermissionMode(spec.PermissionMode) == permBypass {
 			args = append(args, "--dangerously-skip-permissions")
 		}
-		for _, dir := range spec.ExtraDirs {
-			if strings.TrimSpace(dir) != "" {
-				args = append(args, "--add-dir", dir)
-			}
-		}
-		if spec.Model != "" {
-			args = append(args, "--model", spec.Model)
-		}
-		if spec.Effort != "" {
-			args = append(args, "--effort", spec.Effort)
-		}
-		return CommandSpec{Bin: "agy", Args: args, UseStdin: true}, nil
+		return CommandSpec{Bin: "agy", Args: args}, nil
 
 	case "custom":
 		cmd := strings.TrimSpace(spec.CustomCommand)
 		if cmd == "" {
-			return CommandSpec{}, fmt.Errorf("agent \"custom\" exige custom_command em sdd/config.toml ou --cmd")
+			return CommandSpec{}, fmt.Errorf("agent \"custom\" exige custom_command em sdd/config.toml ou --cmd (comando que inicia um servidor ACP em stdio)")
 		}
 		if runtime.GOOS == "windows" {
-			return CommandSpec{Bin: "cmd", Args: []string{"/C", cmd}, UseStdin: true}, nil
+			return CommandSpec{Bin: "cmd", Args: []string{"/C", cmd}}, nil
 		}
-		return CommandSpec{Bin: "sh", Args: []string{"-c", cmd}, UseStdin: true}, nil
+		return CommandSpec{Bin: "sh", Args: []string{"-c", cmd}}, nil
 
 	default:
-		return CommandSpec{}, fmt.Errorf("agente não suportado: %q", spec.Name)
+		return CommandSpec{}, fmt.Errorf("agente inválido %q (válidos: %s)", spec.Name, strings.Join(SupportedAgents, ", "))
+	}
+}
+
+// sessionModes lists, in order of preference, the ACP mode ids that implement
+// permission_mode for each agent.
+func sessionModes(agent, permissionMode string) []string {
+	mode := normalizePermissionMode(permissionMode)
+	table := map[string]map[string][]string{
+		"claude": {
+			permAcceptEdits: {"acceptEdits"},
+			permAuto:        {"auto", "acceptEdits"},
+			permBypass:      {"bypassPermissions"},
+			permPlan:        {"plan"},
+		},
+		"codex": {
+			permAcceptEdits: {"workspace-write"},
+			permAuto:        {"agent", "workspace-write"},
+			permBypass:      {"agent-full-access"},
+			permPlan:        {"read-only"},
+		},
+		"opencode": {
+			permAcceptEdits: {"build"},
+			permAuto:        {"build"},
+			permBypass:      {"build"},
+			permPlan:        {"plan"},
+		},
+		"antigravity": {
+			permAcceptEdits: {"accept-edits"},
+			permAuto:        {"accept-edits"},
+			permBypass:      {"accept-edits"},
+			permPlan:        {"plan"},
+		},
+	}
+	return table[NormalizeAgent(agent)][mode]
+}
+
+// authHint tells the user how to log in when the agent answers "auth required".
+func authHint(agent string) string {
+	switch NormalizeAgent(agent) {
+	case "claude":
+		return "execute `claude` e faça /login"
+	case "codex":
+		return "execute `codex login`"
+	case "opencode":
+		return "execute `opencode auth login`"
+	case "antigravity":
+		return "execute `agy login`"
+	default:
+		return "autentique o agente antes de usar o sdd run"
 	}
 }

@@ -53,79 +53,10 @@ dependencies:
 	return root
 }
 
-// portableMarkCompleted updates status: pending -> completed without GNU sed -i.
-const portableMarkCompleted = `file="$SDD_WORKSPACE/sdd/incrementos/$SDD_FEATURE/tasks/$SDD_TASK.md"
-sed 's/^status: pending$/status: completed/' "$file" > "$file.tmp" && mv "$file.tmp" "$file"`
-
-func TestBuildCommandAdapters(t *testing.T) {
-	cases := []struct {
-		name     string
-		spec     AgentSpec
-		wantBin  string
-		wantArgs []string
-	}{
-		{
-			"claude",
-			AgentSpec{
-				Name:           "claude",
-				Model:          "opus",
-				Effort:         "xhigh",
-				PermissionMode: "acceptEdits",
-				AllowedTools:   []string{"Read", "Bash(sdd validate *)"},
-				ExtraDirs:      []string{"/home/u/.sdd/prompts"},
-			},
-			"claude",
-			[]string{"--allowedTools", "--add-dir", "--effort"},
-		},
-		{
-			"codex",
-			AgentSpec{Name: "codex", Model: "o3", Effort: "high", ExtraDirs: []string{"/home/u/.sdd/prompts"}},
-			"codex",
-			[]string{"model_reasoning_effort=high", "--add-dir"},
-		},
-		{
-			"opencode",
-			AgentSpec{Name: "opencode", Model: "anthropic/claude"},
-			"opencode",
-			[]string{"--auto", "--"},
-		},
-		{
-			"antigravity",
-			AgentSpec{Name: "agy", Model: "pro", Effort: "high", PermissionMode: "auto", ExtraDirs: []string{"/home/u/.sdd/prompts"}},
-			"agy",
-			[]string{"--mode", "auto", "--add-dir"},
-		},
-		{
-			"custom",
-			AgentSpec{Name: "custom", CustomCommand: "echo hi"},
-			"sh",
-			[]string{"echo hi"},
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			cmd, err := BuildCommand(tc.spec, "/tmp/ws", "do work")
-			if err != nil {
-				t.Fatalf("BuildCommand error: %v", err)
-			}
-			if cmd.Bin != tc.wantBin {
-				t.Fatalf("expected bin %q, got %q", tc.wantBin, cmd.Bin)
-			}
-			disp := cmd.Display()
-			for _, want := range tc.wantArgs {
-				if !strings.Contains(disp, want) {
-					t.Fatalf("expected %q in %q", want, disp)
-				}
-			}
-		})
-	}
-}
-
 func TestLoopExecutesTasksAndStoresLogsOutsideIncrement(t *testing.T) {
 	root := setupRunnerWorkspace(t, "feat-loop")
 
-	mockCmd := "cat >/dev/null\necho \"running $SDD_TASK\"\n" + portableMarkCompleted + "\necho \"done $SDD_TASK\""
+	mockCmd := fakeAgent("ok")
 
 	loop := NewLoop(RunOptions{
 		WorkspaceRoot: root,
@@ -172,9 +103,7 @@ func TestLoopExecutesTasksAndStoresLogsOutsideIncrement(t *testing.T) {
 func TestLoopHandlesLinesOver1MiBWithoutDeadlock(t *testing.T) {
 	root := setupRunnerWorkspace(t, "feat-bigline")
 	// Emit a >1.2 MiB single line without hanging.
-	mockCmd := "cat >/dev/null\n" +
-		"head -c 1300000 /dev/zero | tr '\\0' 'A'\nprintf '\\n'\n" +
-		portableMarkCompleted
+	mockCmd := fakeAgent("bigline")
 
 	loop := NewLoop(RunOptions{
 		WorkspaceRoot: root,
@@ -199,7 +128,7 @@ func TestLoopFailsWhenBlockedTaskRemains(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mockCmd := "cat >/dev/null\n" + portableMarkCompleted
+	mockCmd := fakeAgent("ok")
 	loop := NewLoop(RunOptions{
 		WorkspaceRoot: root,
 		Feature:       "feat-blocked-task",
@@ -216,15 +145,7 @@ func TestLoopFailsWhenBlockedTaskRemains(t *testing.T) {
 
 func TestLoopRetriesAndBoundsTail(t *testing.T) {
 	root := setupRunnerWorkspace(t, "feat-retry")
-	flagFile := filepath.Join(root, "attempted")
-
-	mockCmd := "cat >/dev/null\n" +
-		"if [ ! -f \"" + flagFile + "\" ]; then\n" +
-		"  touch \"" + flagFile + "\"\n" +
-		"  echo \"transient failure\" >&2\n" +
-		"  exit 1\n" +
-		"fi\n" +
-		portableMarkCompleted + "\necho recovered"
+	mockCmd := fakeAgent("crash-once")
 
 	loop := NewLoop(RunOptions{
 		WorkspaceRoot: root,
@@ -262,7 +183,7 @@ func TestLoopBlocksWhenAuditNotPronto(t *testing.T) {
 		WorkspaceRoot: root,
 		Feature:       "feat-blocked",
 		Config:        config.Default(),
-		Agent:         AgentSpec{Name: "custom", CustomCommand: "true"},
+		Agent:         AgentSpec{Name: "custom", CustomCommand: fakeAgent("ok")},
 	})
 	summary := loop.Run(context.Background(), nil)
 	if summary.Err == nil || !strings.Contains(summary.Err.Error(), "PRONTO") {

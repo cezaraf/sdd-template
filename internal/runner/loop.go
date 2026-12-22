@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -63,6 +62,7 @@ type RunOptions struct {
 	OnlyTask      string
 	DryRun        bool
 	SkipAuditGate bool
+	ClientVersion string
 }
 
 type Loop struct {
@@ -168,7 +168,7 @@ func (l *Loop) Run(ctx context.Context, emit func(Event)) RunSummary {
 	if len(agentSpec.ExtraDirs) == 0 {
 		agentSpec.ExtraDirs = ExternalPromptDirs(l.opts.WorkspaceRoot)
 	}
-	if _, err := BuildCommand(agentSpec, l.opts.WorkspaceRoot, "preflight"); err != nil {
+	if _, err := BuildCommand(agentSpec); err != nil {
 		return l.finish(send, start, 0, 0, 0, false, false, err)
 	}
 
@@ -219,14 +219,13 @@ func (l *Loop) Run(ctx context.Context, emit func(Event)) RunSummary {
 			if l.opts.OnlyTask != "" && t.ID != l.opts.OnlyTask {
 				continue
 			}
-			prompt := BuildTaskPrompt(l.opts.WorkspaceRoot, l.opts.Feature, t, 1, "")
-			cmdSpec, _ := BuildCommand(agentSpec, l.opts.WorkspaceRoot, prompt)
+			cmdSpec, _ := BuildCommand(agentSpec)
 			send(Event{
 				Kind:           EventTaskDryRun,
 				TaskID:         t.ID,
 				TaskTitle:      t.Title,
 				CommandPreview: cmdSpec.Display(),
-				Line:           fmt.Sprintf("[dry-run] executaria: %s", cmdSpec.Display()),
+				Line:           fmt.Sprintf("[dry-run] executaria via ACP: %s", cmdSpec.Display()),
 			})
 		}
 		return l.finish(send, start, 0, 0, 0, false, false, nil)
@@ -363,8 +362,8 @@ func (l *Loop) executeTaskWithRetries(ctx context.Context, logsDir string, agent
 		}
 
 		taskStart := time.Now()
-		prompt := BuildTaskPrompt(l.opts.WorkspaceRoot, l.opts.Feature, task, attempt, lastErr)
-		cmdSpec, err := BuildCommand(agentSpec, l.opts.WorkspaceRoot, prompt)
+		prompt := BuildTaskPrompt(l.opts.WorkspaceRoot, l.opts.Feature, task, attempt, lastErr) + permissionNotice(agentSpec)
+		cmdSpec, err := BuildCommand(agentSpec)
 		if err != nil {
 			return err
 		}
@@ -380,13 +379,13 @@ func (l *Loop) executeTaskWithRetries(ctx context.Context, logsDir string, agent
 			CommandPreview: cmdSpec.Display(),
 		})
 
-		runErr, tail := l.runSingleAttempt(ctx, cmdSpec, prompt, task.ID, logPath, send)
+		runErr, tail, denied := l.runSingleAttempt(ctx, agentSpec, cmdSpec, prompt, task.ID, logPath, send)
 		if runErr == nil {
 			updated, parseErr := increment.ParseTaskFile(task.Path)
 			if parseErr != nil {
 				runErr = fmt.Errorf("erro ao reler %s: %w", task.ID, parseErr)
 			} else if updated.Status != "completed" {
-				runErr = fmt.Errorf("agente terminou com exit 0 mas %s continua com status %q (esperado: completed)", task.ID, updated.Status)
+				runErr = fmt.Errorf("agente encerrou o turno mas %s continua com status %q (esperado: completed)", task.ID, updated.Status)
 			} else {
 				rep, valErr := increment.Validate(l.opts.WorkspaceRoot, l.opts.Feature, l.opts.Config, increment.ValidateOptions{})
 				if valErr != nil {
@@ -406,6 +405,11 @@ func (l *Loop) executeTaskWithRetries(ctx context.Context, logsDir string, agent
 				Duration:  time.Since(taskStart),
 			})
 			return nil
+		}
+
+		if len(denied) > 0 {
+			runErr = fmt.Errorf("%w\npermissões negadas (libere em allowed_tools ou permission_mode se forem legítimas): %s",
+				runErr, strings.Join(denied, "; "))
 		}
 
 		willRetry := attempt < maxAttempts && ctx.Err() == nil
@@ -536,68 +540,52 @@ func truncateUTF8(s string, maxBytes int) string {
 
 func (l *Loop) runSingleAttempt(
 	parentCtx context.Context,
+	agentSpec AgentSpec,
 	cmdSpec CommandSpec,
 	prompt string,
 	taskID string,
 	logPath string,
 	send func(Event),
-) (error, string) {
+) (runErr error, tail string, denied []string) {
 	ctx, cancel := context.WithTimeout(parentCtx, l.opts.Timeout)
 	defer cancel()
 
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
-		return fmt.Errorf("criar log %s: %w", logPath, err), ""
+		return fmt.Errorf("criar log %s: %w", logPath, err), "", nil
 	}
 	defer logFile.Close()
 
-	lw := &lineWriter{
-		logFile: logFile,
+	log := &syncWriter{w: logFile}
+	out := &lineWriter{
+		logFile: log,
 		onLine: func(line string) {
 			send(Event{Kind: EventTaskOutput, TaskID: taskID, Line: line})
 		},
 	}
 
-	cmd := exec.CommandContext(ctx, cmdSpec.Bin, cmdSpec.Args...)
-	cmd.Dir = l.opts.WorkspaceRoot
-	cmd.Env = append(os.Environ(),
-		"SDD_FEATURE="+l.opts.Feature,
-		"SDD_TASK="+taskID,
-		"SDD_WORKSPACE="+l.opts.WorkspaceRoot,
-	)
-	configureProcessGroup(cmd)
-	cmd.Cancel = func() error {
-		return terminateProcessGroup(cmd, 3*time.Second)
-	}
-	cmd.WaitDelay = 5 * time.Second
-	cmd.Stdout = lw
-	cmd.Stderr = lw
+	denied, runErr = runACPSession(ctx, acpRun{
+		Agent:         agentSpec,
+		Command:       cmdSpec,
+		WorkspaceRoot: l.opts.WorkspaceRoot,
+		Prompt:        prompt,
+		ClientVersion: l.opts.ClientVersion,
+		Env: []string{
+			"SDD_FEATURE=" + l.opts.Feature,
+			"SDD_TASK=" + taskID,
+			"SDD_WORKSPACE=" + l.opts.WorkspaceRoot,
+		},
+	}, out, log)
+	out.Flush()
 
-	if cmdSpec.UseStdin {
-		cmd.Stdin = strings.NewReader(prompt)
-	}
-
-	waitErr := cmd.Run()
-	lw.Flush()
-
-	tail := lw.Tail()
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("timeout de %s atingido", l.opts.Timeout), tail
-	}
+	tail = out.Tail()
 	if parentCtx.Err() != nil {
-		return parentCtx.Err(), tail
+		return parentCtx.Err(), tail, denied
 	}
-	if waitErr != nil {
-		if errors.Is(waitErr, exec.ErrWaitDelay) && cmd.ProcessState != nil && cmd.ProcessState.Success() {
-			msg := "aviso: processo filho encerrou com exit 0 mas descendente manteve stdout/stderr aberto; encerrando grupo de processos"
-			_, _ = lw.Write([]byte(msg + "\n"))
-			lw.Flush()
-			_ = terminateProcessGroup(cmd, 2*time.Second)
-			return nil, lw.Tail()
-		}
-		return fmt.Errorf("processo encerrou com erro: %w", waitErr), tail
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("timeout de %s atingido", l.opts.Timeout), tail, denied
 	}
-	return nil, tail
+	return runErr, tail, denied
 }
 
 func (l *Loop) finish(send func(Event), start time.Time, completed, failed, skipped int, paused, canceled bool, err error) RunSummary {
