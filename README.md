@@ -1,8 +1,10 @@
 # SDD Template — Contratos Vivos + CLI `sdd` (Ralph Loop)
 
 Este repositório é um template para conduzir desenvolvimento orientado por
-especificação com agentes de IA, BDD, contratos vivos e uma CLI própria (`sdd`)
-em Go com validador determinístico e Ralph Loop em TUI interativa (Bubble Tea).
+especificação com agentes de IA, BDD, contratos vivos, engenharia de construção
+baseada em *Code Complete (2nd Ed., Steve McConnell)* + mecânicas do
+`code-foundations`, e uma CLI própria (`sdd`) em Go com validador determinístico
+e Ralph Loop em TUI interativa (Bubble Tea).
 
 Em termos simples: antes de pedir para um agente sair programando, este fluxo
 obriga o projeto a explicar o que será entregue, por que será entregue, como
@@ -112,19 +114,30 @@ sdd/incrementos/filtrar-tarefas-por-status/qa/task_01-qa-report.md
 Nesse exemplo, o incremento é `filtrar-tarefas-por-status`. O PRD é somente o
 arquivo `prd.md` dentro do conjunto de artefatos dessa entrega.
 
-### Contexto do Projeto e Discovery (opcional)
+### Contexto do Projeto, Padrões de Código e Discovery (opcional)
 
 - **Contexto do projeto** (`sdd/contexto-projeto.md`): memória persistente do
   que não aparece em pedidos isolados — perfis válidos de usuário, sistemas
-  legados, rate limits e SLAs de integradores, compliance/LGPD, restrições
-  contratuais e glossário do domínio. Criado e mantido exclusivamente no passo
-  `05` e incluído no contexto canônico do fluxo SDD (especialmente relevante em
-  `discovery` e `00`–`04`).
+  legados, rate limits e SLAs de integradores, compliance/LGPD, postura padrão
+  de **corretude vs robustez**, restrições contratuais e glossário do domínio.
+  Criado e mantido exclusivamente no passo `05` e incluído no contexto canônico
+  do fluxo SDD (especialmente relevante em `discovery` e `00`–`04`).
+- **Padrões de código do projeto** (`sdd/code-standards.md`): guia enxuto
+  (`< 300` linhas, rastreado por `<!-- base-commit: ... -->`) gerado no passo
+  `05` a partir do código real do repositório, com pares contrastivos `CERTO` vs
+  `ERRADO`, estratégia de erros, direção de imports, testes e arquivos
+  exemplares (*gold standards*). Impede que LLMs caiam em código genérico.
+- **Módulos de referência *Code Complete*** (`referencias/cc-*.md`, instalados
+  em `sdd/prompts/referencias/` ou `~/.sdd/prompts/referencias/`): 10 módulos
+  temáticos cobrindo todos os capítulos e checklists do *Code Complete (Cap.
+  1–35)* + mecânicas do `code-foundations`. São carregados **sob demanda** por
+  etapa e pelo campo `references:` de cada `task_NN.md` (sem inflar o contexto
+  de sessões que não precisam deles).
 - **Discovery** (`sdd/discovery/YYYY-MM-DD-[tema].md`): etapa opcional pré-`00`
   (`/cz-discovery`) para transcrições de reuniões ou briefings extensos com
   múltiplos stakeholders. Extrai domínios com nível de confiança, conflitos
-  (`[CONFLITO]`), anti-padrões, ambiguidades e uma fila de **incrementos
-  candidatos** prontos para entrar no passo `00`.
+  (`[CONFLITO]`), falhas de intenção/premissa/parâmetro/expressão, *Cold Read* e
+  uma fila de **incrementos candidatos** prontos para entrar no passo `00`.
 
 ### BDD e Gherkin
 
@@ -162,7 +175,9 @@ A regra geral é simples:
 
 ```text
 sdd/config.toml         = defaults da CLI `sdd` (agente, esforço, tipos de task)
-sdd/contexto-projeto.md = glossário, papéis, legado, SLAs e compliance do projeto
+sdd/contexto-projeto.md = glossário, papéis, legado, SLAs, compliance e postura corretude vs robustez
+sdd/code-standards.md   = exemplos DO/DON'T, erros, convenções e arquivos exemplares do repositório
+sdd/prompts/referencias/= 10 checklists temáticos do Code Complete carregados sob demanda (cc-*.md)
 sdd/discovery/          = análises pré-00 de transcrições/briefings extensos (opcional)
 sdd/contratos/          = o que o sistema faz hoje
 sdd/incrementos/        = o que estamos entregando agora (tudo unificado por feature)
@@ -175,6 +190,10 @@ Depois de usar o fluxo em um projeto, a estrutura esperada fica assim:
 sdd/
   config.toml
   contexto-projeto.md
+  code-standards.md
+  prompts/
+    _comum.md  00-*.md … 10-*.md  discovery-requisitos.md
+    referencias/cc-*.md
   discovery/
     YYYY-MM-DD-[tema].md
   contratos/
@@ -238,19 +257,20 @@ O mapa de rota por trilha (`small`/`medium`/`large`) está em
 
 | Passo | Objetivo | Arquivo |
 | --- | --- | --- |
-| Regras comuns | Fonte única de idioma, terminologia, severidade P0–P3, DoD, identificadores, protocolo de ambiguidade, 4 flags de alucinação, 5 anti-padrões e Gherkin. | [_comum.md](_comum.md) |
-| Discovery (opcional) | Analisar transcrições ou briefings extensos em domínios, conflitos, riscos e incrementos candidatos (pré-`00`). | [discovery-requisitos.md](discovery-requisitos.md) |
-| 00 | Escolher a trilha de rigor e criar `incremento.yaml` (status `proposto`) e `brief.md` com confiança por domínio. | [00-iniciar-incremento-sdd.md](00-iniciar-incremento-sdd.md) |
-| 01 | Transformar a necessidade de produto em PRD claro, testável e sem gold plating nem valores inventados. | [01-criar-prd.md](01-criar-prd.md) |
-| 02 | Traduzir o PRD em plano técnico, validando viabilidade real, rate limits/SLAs e LGPD (trilhas `medium` e `large`). | [02-criar-techspec.md](02-criar-techspec.md) |
-| 03 | Quebrar a entrega em tasks BDD independentes, cenários Gherkin verificáveis (happy path + edge case) e impactos contratuais. | [03-criar-tasks.md](03-criar-tasks.md) |
-| 04 | Auditar a especificação e caçar alucinações antes de implementar; só `PRONTO` libera a execução. | [04-auditar-especificacao.md](04-auditar-especificacao.md) |
-| 05 | Criar ou atualizar a governança local (`AGENTS.md`, `sdd/contexto-projeto.md`, regras e skills). | [05-instalar-rules-skills.md](05-instalar-rules-skills.md) |
-| 06 | Executar tasks com escopo controlado, testes e gates. | [06-executar-task.md](06-executar-task.md) |
-| 07 | Revisar a implementação em busca de bugs, regressões e violações de contrato. | [07-revisar-implementacao.md](07-revisar-implementacao.md) |
-| 08 | Validar a entrega como consumidor do sistema e registrar bugs reproduzíveis. | [08-executar-qa.md](08-executar-qa.md) |
-| 09 | Corrigir causa raiz, criar teste de regressão e revalidar. | [09-corrigir-bugs.md](09-corrigir-bugs.md) |
-| 10 | Aplicar impactos no contrato vivo, gerar fechamento e arquivar o incremento. | [10-consolidar-contrato-vivo.md](10-consolidar-contrato-vivo.md) |
+| Regras comuns | Fonte única de idioma, terminologia, severidade P0–P3, DoD, identificadores, protocolo de ambiguidade, 4 flags de alucinação, 5 anti-padrões, Gherkin e invariantes *Code Complete*. | [_comum.md](_comum.md) |
+| Referências CC | 10 módulos sob demanda cobrindo Cap. 1–35 do *Code Complete* + mecânicas do `code-foundations` (pré-requisitos/arquitetura, rotinas/classes, variáveis/nomes/tipos, fluxo de controle, programação defensiva, PPP/clareza, testes/inspeção, depuração científica, refatoração segura e performance/padrões). | [referencias/](referencias/) |
+| Discovery (opcional) | Analisar transcrições ou briefings extensos em domínios, falhas de premissa/intenção, conflitos, *Cold Read* e incrementos candidatos (pré-`00`). | [discovery-requisitos.md](discovery-requisitos.md) |
+| 00 | Escolher a trilha de rigor (*Measure Twice, Cut Once* / porte Cap. 27) e criar `incremento.yaml` (status `proposto`) e `brief.md` com confiança por domínio. | [00-iniciar-incremento-sdd.md](00-iniciar-incremento-sdd.md) |
+| 01 | Transformar a necessidade de produto em PRD claro e testável (Checklist de Requisitos Cap. 3: entradas/saídas/faixas, sucesso e falha, corretude vs robustez, zero gold plating). | [01-criar-prd.md](01-criar-prd.md) |
+| 02 | Traduzir o PRD em plano técnico (Checklist de Arquitetura Cap. 3–4 e 8: alternativas estruturais, Pre-Mortem em `large`, barricadas, política de erros, *buy-vs-build* e integração incremental). | [02-criar-techspec.md](02-criar-techspec.md) |
+| 03 | Quebrar a entrega em tasks BDD independentes com costuras `produces`, disciplinas `references: [cc-*]`, `security_sensitive`, cenários Gherkin e testes `clean`/`boundary`/*dirty* (Cap. 22). | [03-criar-tasks.md](03-criar-tasks.md) |
+| 04 | Auditar a especificação em *Cold Read* (alucinações, checklists Cap. 3/8, costuras `produces` e cobertura de testes) antes de implementar; só `PRONTO` libera a execução. | [04-auditar-especificacao.md](04-auditar-especificacao.md) |
+| 05 | Criar ou atualizar a governança local (`AGENTS.md`, `sdd/contexto-projeto.md`, `sdd/code-standards.md`, regras e skills). | [05-instalar-rules-skills.md](05-instalar-rules-skills.md) |
+| 06 | Executar tasks carregando `references` (`cc-*`), reúso de padrões, PPP, `Stub → Implement → Validate`, *Test Anchoring* e *Decide-or-Escalate*. | [06-executar-task.md](06-executar-task.md) |
+| 07 | Revisar a implementação em modo *Execute-First* com rastreamento `TRACE`, anomalias de fluxo de dados, dimensões *Code Complete* e *Anti-Overcorrection*. | [07-revisar-implementacao.md](07-revisar-implementacao.md) |
+| 08 | Validar a entrega como consumidor exercitando fluxos nominais, fronteiras (`0, 1, máx, +1`), entradas sujas (*dirty tests*) e *smoke test*. | [08-executar-qa.md](08-executar-qa.md) |
+| 09 | Diagnosticar e corrigir bugs pelo Método Científico em 7 passos (`STABILIZE → LOCATE → HYPOTHESIZE → EXPERIMENT → FIX → TEST → SEARCH`), separando fix de refatoração. | [09-corrigir-bugs.md](09-corrigir-bugs.md) |
+| 10 | Aplicar impactos no contrato vivo, checar sincronia documental (`DOC-06`), gerar fechamento e arquivar o incremento. | [10-consolidar-contrato-vivo.md](10-consolidar-contrato-vivo.md) |
 
 Auditoria (04), review (07), QA (08) e bugs (09) usam a mesma escala de
 severidade `P0`–`P3` definida em `_comum.md`; `P0`/`P1` abertos bloqueiam a
@@ -260,7 +280,9 @@ consolidação.
 
 | Caminho | Propósito | Criado por |
 | --- | --- | --- |
-| `sdd/contexto-projeto.md` | Memória de domínio, papéis válidos, legado, SLAs/rate limits, compliance e glossário. | [05](05-instalar-rules-skills.md) |
+| `sdd/contexto-projeto.md` | Memória de domínio, papéis válidos, legado, SLAs/rate limits, compliance, postura corretude vs robustez e glossário. | [05](05-instalar-rules-skills.md) |
+| `sdd/code-standards.md` | Padrões concretos do código real do projeto (`DO/DON'T`, erros, imports, testes e arquivos exemplares com `base-commit`). | [05](05-instalar-rules-skills.md) |
+| `referencias/cc-*.md` | 10 módulos temáticos do *Code Complete* instalados junto aos prompts e carregados sob demanda por etapa/task. | [install.sh](install.sh) |
 | `sdd/discovery/YYYY-MM-DD-[tema].md` | Análise pré-`00` de transcrições/briefings extensos em domínios, conflitos e incrementos candidatos. | [Discovery](discovery-requisitos.md) |
 | `sdd/contratos/[dominio]/contrato.md` | Contrato vivo: comportamento atual e consolidado do domínio. | [10](10-consolidar-contrato-vivo.md) |
 | `sdd/incrementos/[feature]/incremento.yaml` | Ficha da entrega: trilha, domínios, caminhos e status do ciclo de vida. | [00](00-iniciar-incremento-sdd.md) |
@@ -293,8 +315,9 @@ curl -fsSL https://raw.githubusercontent.com/cezaraf/sdd-template/main/install.s
 
 O instalador:
 
-- copia os prompts canônicos (`discovery-requisitos.md`, `00`–`10` + `_comum.md`)
-  para `sdd/prompts/` (projeto) ou `~/.sdd/prompts/` (global);
+- copia os prompts canônicos (`discovery-requisitos.md`, `00`–`10`, `_comum.md`
+  e os 10 módulos `referencias/cc-*.md`) para `sdd/prompts/` (projeto) ou
+  `~/.sdd/prompts/` (global);
 - gera as etapas como skills/commands `cz-*` para **Claude Code**
   (`.claude/skills/`), **Codex** (`.agents/skills/` no projeto,
   `~/.codex/skills/` global), **OpenCode** (`.opencode/command/`) e

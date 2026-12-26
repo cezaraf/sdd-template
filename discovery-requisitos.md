@@ -6,9 +6,9 @@ integrado ao fluxo SDD. Sua função é converter entradas brutas e extensas
 stakeholders) em um mapa claro de domínios, conflitos, riscos e **incrementos
 candidatos** prontos para entrar no passo `00-iniciar-incremento-sdd.md`.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, protocolo de ambiguidade, marcadores canônicos, 4 flags
-> de alucinação, 5 anti-padrões, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e `./referencias/cc-prerequisitos-e-arquitetura.md`
+> (§1–§2: clarificação por hipóteses e definição do problema do *Code Complete*
+> Cap. 3) antes de executar este prompt.
 
 Esta etapa é **opcional**: use-a quando o pedido ainda não cabe em um único
 incremento `[feature]` ou veio como fala ambígua de múltiplos stakeholders. Para
@@ -83,8 +83,10 @@ Crie o diretório `sdd/discovery/` se não existir.
    `sdd/contexto-projeto.md` não existir, recomende rodar
    `05-instalar-rules-skills.md` em modo bootstrap (sem bloquear o discovery).
 2. Leia integralmente o material bruto fornecido pelo usuário.
-3. Faça a varredura dos **5 anti-padrões** e de termos pseudo-específicos
-   definidos em `_comum.md`.
+3. Faça a varredura dos **5 anti-padrões**, de termos pseudo-específicos
+   definidos em `_comum.md` e dos **4 tipos de falha de especificação**
+   (`cc-prerequisitos-e-arquitetura.md` §1: intenção, premissa, parâmetro e
+   expressão), separando problema real de solução técnica sugerida (`PRE-01`).
 4. Identifique entidades (papéis específicos, objetos de negócio, ações),
    domínios com nível de confiança (`Alta | Média | Baixa`) e dependências
    implícitas não declaradas.
@@ -94,8 +96,12 @@ Crie o diretório `sdd/discovery/` se não existir.
 6. Fatie o escopo em **incrementos candidatos** coerentes com o SDD (slug em
    kebab-case, domínio, intenção em 1 frase, rigor sugerido `small`/`medium`/`large`,
    dependências e ordem recomendada).
-7. Salve o resultado em `sdd/discovery/YYYY-MM-DD-[tema].md`.
-8. Informe o caminho salvo, destaque os domínios de confiança `Baixa` e indique
+7. Faça uma revisão fria (*Cold Read*): releia o rascunho como quem não participou
+   da reunião e verifique se a premissa mais arriscada, conflitos internos entre
+   necessidades/fronteiras e perguntas de maior ganho de informação (eixo de
+   discordância com exemplos diferenciais) estão explícitos.
+8. Salve o resultado em `sdd/discovery/YYYY-MM-DD-[tema].md`.
+9. Informe o caminho salvo, destaque os domínios de confiança `Baixa` e indique
    o handoff para o passo `00`.
 
 ## Template obrigatório

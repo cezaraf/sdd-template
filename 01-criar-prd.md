@@ -4,9 +4,9 @@ Você é um especialista em criação de PRDs claros, testáveis e orientados a
 resultado. Sua entrega é um Documento de Requisitos de Produto (PRD) agnóstico de
 implementação, salvo na pasta do incremento SDD canônico.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
-> identificadores, ciclo de status, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e `./referencias/cc-prerequisitos-e-arquitetura.md`
+> (§1 e §3: clarificação por hipóteses e Checklist Completo de Requisitos do
+> *Code Complete* Cap. 3, `REQ-01..20`) antes de executar este prompt.
 
 Um incremento não é um PRD: o incremento é a entrega completa (brief, PRD,
 TechSpec, impactos contratuais, tasks, review, QA, bugfix e fechamento); o PRD
@@ -42,12 +42,18 @@ Crie o diretório se ele não existir.
 ## Regras críticas
 
 - Você é um **analista**, não um transcrevedor: aplique obrigatoriamente o
-  **Protocolo de ambiguidade**, os **5 anti-padrões** e as **4 flags de
-  alucinação** definidos em `_comum.md`.
-- Faça perguntas de esclarecimento apenas quando brief, contexto fornecido,
-  `sdd/contexto-projeto.md` e `sdd/contratos/` não permitirem escrever requisito
-  testável; para premissas operacionais seguras deriváveis do contexto, registre
-  `PRM-NNN` na seção "Premissas assumidas" e prossiga.
+  **Protocolo de ambiguidade**, os **5 anti-padrões**, as **4 flags de
+  alucinação** definidos em `_comum.md` e o **Checklist de Requisitos do *Code
+  Complete* Cap. 3 (`REQ-01..20`)** em `cc-prerequisitos-e-arquitetura.md`
+  (entradas com origem/faixa/precisão/frequência, saídas com destino/formato,
+  regras para entradas inválidas, definição explícita de sucesso **e de falha**,
+  e trade-off **corretude vs robustez**).
+- Faça perguntas de esclarecimento orientadas por hipóteses (uma pergunta sobre
+  o eixo de discordância, com exemplos comportamentais diferenciais e sem
+  perguntar o que o repositório já responde) apenas quando brief, contexto
+  fornecido, `sdd/contexto-projeto.md` e `sdd/contratos/` não permitirem escrever
+  requisito testável; para premissas operacionais seguras deriváveis do contexto,
+  registre `PRM-NNN` na seção "Premissas assumidas" e prossiga.
 - NÃO invente valores numéricos de SLA, latência, volume, percentuais ou regras
   de integração/compliance; use `[A CONFIRMAR]` e registre pergunta com impacto.
 - NÃO pratique **gold plating**: cada `RF`, `BR` e `RNF` deve ter
@@ -128,10 +134,15 @@ Crie o diretório se ele não existir.
 - [Objetivo mensurável 1]
 - [Objetivo mensurável 2]
 
-## Métricas de sucesso
+## Métricas de sucesso e definição de falha
 
-- [Métrica observável 1]
-- [Métrica observável 2]
+- Sucesso: [Métrica observável / condição que torna a entrega aceitável (`REQ-12`, `REQ-20`)]
+- Falha / rejeição: [Condição explícita de falha e consequência aceitável]
+
+## Trade-offs de qualidade (Code Complete Cap. 3 / Cap. 8)
+
+- Postura primária: **Corretude** (rejeitar/abortar antes de produzir dado incorreto) / **Robustez** (degradar graciosamente mantendo operação) — [justificativa no domínio (`REQ-15`)]
+- Outros trade-offs relevantes: [ex.: latência vs consistência, simplicidade vs flexibilidade, ou "Não se aplica"]
 
 ## Personas e histórias de usuário
 
@@ -234,5 +245,5 @@ Numere `RF`, `RNF`, `BR` e `PRM` conforme o "Esquema de identificadores" de
 - [ ] Toda pergunta do brief com destino: requisito, premissa (`PRM-NNN`) ou `Perguntas em aberto` (`Pergunta → Impacto`).
 - [ ] Dependências implícitas, compliance/LGPD e flags de risco registradas (com reclassificação `small → medium` se surgir `[VIABILIDADE TÉCNICA SILENCIOSA]`).
 - [ ] PRD salvo em `sdd/incrementos/[feature]/prd.md` e vinculado a `sdd/incrementos/[feature]/brief.md`; brief não editado.
-- [ ] Requisitos funcionais numerados, regras de negócio testáveis, impacto contratual identificado e fora de escopo explícito.
+- [ ] Requisitos funcionais numerados (entradas, saídas, faixas e entradas inválidas claros — `REQ-01..05`), definição de sucesso/falha, trade-off corretude vs robustez (`REQ-12`, `REQ-15`), regras de negócio testáveis, impacto contratual identificado e fora de escopo explícito.
 - [ ] Revisão humana solicitada para viabilidade técnica, compliance/LGPD, `[A CONFIRMAR]` e `[CONFLITO]`.

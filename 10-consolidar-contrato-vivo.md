@@ -4,9 +4,8 @@ Você é responsável por concluir um incremento SDD aplicando seus impactos con
 fonte de verdade `sdd/contratos/` e preservando o histórico completo em
 `sdd/historico/`.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
-> identificadores, ciclo de status, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e `./referencias/cc-pseudocodigo-clareza-e-docs.md`
+> (`DOC-06`: sincronia de documentação viva e arquivos de governança de IA).
 
 ## Entradas obrigatórias
 
@@ -71,8 +70,11 @@ Antes de consolidar, confirme:
 - gates do projeto passaram ou há exceção explícita aceita;
 - `auditoria-especificacao.md` existe com Status `PRONTO`;
 - `review-report.md` existe com Status `APROVADO` quando o passo 07 fez parte
-  da trilha (Mapa de rota do 00); se o review foi dispensado na trilha `small`,
-  registre a dispensa no relatório de fechamento;
+  da trilha (Mapa de rota do 00) **ou quando qualquer task do incremento tiver
+  `security_sensitive: true`** (mesmo na trilha `small`, tasks sensíveis a
+  segurança nunca dispensam review); se o review foi legitimamente dispensado na
+  trilha `small` sem task `security_sensitive: true`, registre a dispensa no
+  relatório de fechamento;
 - QA com Status `APROVADO` em `qa/task_NN-qa-report.md` para todas as tasks do
   incremento (inclusive tasks sem cenário comportamental, com nota "sem cenário
   comportamental aplicável");
@@ -125,8 +127,13 @@ O sistema deve [comportamento observável].
    (todos os artefatos — PRD, TechSpec, tasks, features, ADRs, auditoria,
    reviews, QA, bugs e fechamento — já estão unificados nessa pasta; logs de
    execução da CLI ficam fora dela em `.sdd-logs/`).
-9. Rode as validações pós-movimentação (`git diff --check` e gates rápidos).
-10. Solicite autorização explícita para um commit atômico
+9. Verifique a sincronia documental (`DOC-06`): se o incremento introduziu novos
+   padrões arquiteturais, comandos, restrições de domínio ou sugestões para
+   `sdd/contexto-projeto.md` / `sdd/code-standards.md`, recomende rodar
+   `05-instalar-rules-skills.md [feature]` após a consolidação e registre no
+   relatório de fechamento.
+10. Rode as validações pós-movimentação (`git diff --check` e *smoke test*/gates rápidos).
+11. Solicite autorização explícita para um commit atômico
     "consolida incremento [feature]" cobrindo `sdd/contratos/`,
     `sdd/historico/` e remoções.
 
@@ -172,7 +179,7 @@ e os gates reais do projeto após a movimentação.
 
 ## Decisões e exceções
 
-- [decisão, pendência de atualização de `sdd/contexto-projeto.md` via `05`, ou "Nenhuma"]
+- [decisão, pendência de atualização de `sdd/contexto-projeto.md` / `sdd/code-standards.md` via `05`, ou "Nenhuma"]
 
 ## Arquivo histórico
 

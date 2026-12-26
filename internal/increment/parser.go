@@ -75,11 +75,19 @@ func ExtractFirstH1(body string) string {
 }
 
 type taskMetaRaw struct {
-	Status       string    `yaml:"status"`
-	Title        string    `yaml:"title"`
-	Type         string    `yaml:"type"`
-	Complexity   string    `yaml:"complexity"`
-	Dependencies yaml.Node `yaml:"dependencies"`
+	Status            string    `yaml:"status"`
+	Title             string    `yaml:"title"`
+	Type              string    `yaml:"type"`
+	Complexity        string    `yaml:"complexity"`
+	Dependencies      yaml.Node `yaml:"dependencies"`
+	References        yaml.Node `yaml:"references"`
+	Referencias       yaml.Node `yaml:"referencias"`
+	Produces          yaml.Node `yaml:"produces"`
+	Produz            yaml.Node `yaml:"produz"`
+	FileScope         yaml.Node `yaml:"file_scope"`
+	EscopoArquivos    yaml.Node `yaml:"escopo_arquivos"`
+	SecuritySensitive yaml.Node `yaml:"security_sensitive"`
+	SensivelSeguranca yaml.Node `yaml:"sensivel_seguranca"`
 }
 
 func ParseTaskFile(path string) (Task, error) {
@@ -107,19 +115,161 @@ func ParseTaskFile(path string) (Task, error) {
 		return Task{}, err
 	}
 
+	refsNode, err := pickAliasNode(meta.References, meta.Referencias, "references", "referencias")
+	if err != nil {
+		return Task{}, err
+	}
+	refs, err := decodeStringOrListNode(refsNode, "references", false)
+	if err != nil {
+		return Task{}, err
+	}
+
+	prodNode, err := pickAliasNode(meta.Produces, meta.Produz, "produces", "produz")
+	if err != nil {
+		return Task{}, err
+	}
+	produces, err := decodeStringOrListNode(prodNode, "produces", true)
+	if err != nil {
+		return Task{}, err
+	}
+
+	scopeNode, err := pickAliasNode(meta.FileScope, meta.EscopoArquivos, "file_scope", "escopo_arquivos")
+	if err != nil {
+		return Task{}, err
+	}
+	fileScope, err := decodeStringOrListNode(scopeNode, "file_scope", true)
+	if err != nil {
+		return Task{}, err
+	}
+
+	secNode, err := pickAliasNode(meta.SecuritySensitive, meta.SensivelSeguranca, "security_sensitive", "sensivel_seguranca")
+	if err != nil {
+		return Task{}, err
+	}
+	secSensitive, err := decodeBoolNode(secNode, "security_sensitive")
+	if err != nil {
+		return Task{}, err
+	}
+
 	id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	return Task{
-		ID:           id,
-		Path:         path,
-		Status:       strings.TrimSpace(meta.Status),
-		Title:        strings.TrimSpace(meta.Title),
-		Type:         strings.TrimSpace(meta.Type),
-		Complexity:   strings.TrimSpace(meta.Complexity),
-		Dependencies: normalizeDeps(deps),
-		FirstH1:      ExtractFirstH1(body),
-		Body:         body,
-		LegacyKeys:   findLegacyKeys(&doc),
+		ID:                id,
+		Path:              path,
+		Status:            strings.TrimSpace(meta.Status),
+		Title:             strings.TrimSpace(meta.Title),
+		Type:              strings.TrimSpace(meta.Type),
+		Complexity:        strings.TrimSpace(meta.Complexity),
+		Dependencies:      normalizeDeps(deps),
+		References:        normalizeRefs(refs),
+		Produces:          normalizeNonEmptyList(produces),
+		FileScope:         normalizeNonEmptyList(fileScope),
+		SecuritySensitive: secSensitive,
+		FirstH1:           ExtractFirstH1(body),
+		Body:              body,
+		LegacyKeys:        findLegacyKeys(&doc),
 	}, nil
+}
+
+func pickAliasNode(primary, alias yaml.Node, primaryName, aliasName string) (yaml.Node, error) {
+	if primary.Kind != 0 && alias.Kind != 0 {
+		return yaml.Node{}, fmt.Errorf("defina apenas %q (evite duplicar com o alias %q)", primaryName, aliasName)
+	}
+	if primary.Kind != 0 {
+		return primary, nil
+	}
+	return alias, nil
+}
+
+func decodeStringOrListNode(node yaml.Node, fieldName string, allowScalarValue bool) ([]string, error) {
+	if node.Kind == 0 {
+		return nil, nil
+	}
+	switch node.Kind {
+	case yaml.SequenceNode:
+		var out []string
+		if err := node.Decode(&out); err != nil {
+			return nil, fmt.Errorf("%s deve ser uma lista de strings: %w", fieldName, err)
+		}
+		return out, nil
+	case yaml.ScalarNode:
+		val := strings.TrimSpace(node.Value)
+		if val == "" || strings.EqualFold(val, "none") || strings.EqualFold(val, "nenhuma") || strings.EqualFold(val, "nenhum") || val == "[]" {
+			return nil, nil
+		}
+		if allowScalarValue {
+			return []string{val}, nil
+		}
+		return nil, fmt.Errorf("%s deve ser uma lista YAML (ex.: [cc-programacao-defensiva]), recebeu texto simples %q", fieldName, val)
+	default:
+		return nil, fmt.Errorf("%s deve ser uma lista YAML de strings", fieldName)
+	}
+}
+
+func decodeBoolNode(node yaml.Node, fieldName string) (bool, error) {
+	if node.Kind == 0 {
+		return false, nil
+	}
+	if node.Kind != yaml.ScalarNode {
+		return false, fmt.Errorf("%s deve ser booleano (true/false)", fieldName)
+	}
+	val := strings.ToLower(strings.TrimSpace(node.Value))
+	switch val {
+	case "", "false", "no", "nao", "não", "0":
+		return false, nil
+	case "true", "yes", "sim", "1":
+		return true, nil
+	default:
+		return false, fmt.Errorf("%s deve ser booleano (true/false), recebeu %q", fieldName, node.Value)
+	}
+}
+
+func normalizeRefs(refs []string) []string {
+	if len(refs) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(refs))
+	out := make([]string, 0, len(refs))
+	for _, r := range refs {
+		r = strings.TrimSpace(r)
+		if r == "" || strings.EqualFold(r, "none") || strings.EqualFold(r, "nenhuma") || strings.EqualFold(r, "nenhum") {
+			continue
+		}
+		// Preserve path traversal markers untouched so validateTask flags them explicitly.
+		if !strings.Contains(r, "..") {
+			r = filepath.ToSlash(r)
+			r = strings.TrimPrefix(r, "./")
+			r = strings.TrimPrefix(r, "sdd/prompts/referencias/")
+			r = strings.TrimPrefix(r, "referencias/")
+			r = strings.TrimSuffix(r, ".md")
+		}
+		if _, dup := seen[r]; dup {
+			continue
+		}
+		seen[r] = struct{}{}
+		out = append(out, r)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func normalizeNonEmptyList(items []string) []string {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		it = strings.TrimSpace(it)
+		if it == "" || strings.EqualFold(it, "none") || strings.EqualFold(it, "nenhuma") || strings.EqualFold(it, "nenhum") {
+			continue
+		}
+		out = append(out, it)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func decodeDepsNode(node yaml.Node) ([]string, error) {

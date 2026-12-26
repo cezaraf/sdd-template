@@ -10,17 +10,36 @@ type IncrementoMeta struct {
 	ContratosLidos []string `yaml:"contratos_lidos"`
 }
 
+// KnownCCReferences lists the canonical on-demand Code Complete reference modules
+// installed under sdd/prompts/referencias/ (or ~/.sdd/prompts/referencias/).
+var KnownCCReferences = []string{
+	"cc-prerequisitos-e-arquitetura",
+	"cc-design-rotinas-e-classes",
+	"cc-dados-variaveis-e-nomes",
+	"cc-fluxo-de-controle",
+	"cc-programacao-defensiva",
+	"cc-pseudocodigo-clareza-e-docs",
+	"cc-qualidade-testes-e-inspecao",
+	"cc-depuracao-cientifica",
+	"cc-refatoracao-segura",
+	"cc-performance-e-padroes",
+}
+
 type Task struct {
-	ID           string   `json:"id"`
-	Path         string   `json:"path"`
-	Status       string   `json:"status"`
-	Title        string   `json:"title"`
-	Type         string   `json:"type"`
-	Complexity   string   `json:"complexity,omitempty"`
-	Dependencies []string `json:"dependencies,omitempty"`
-	FirstH1      string   `json:"-"`
-	Body         string   `json:"-"`
-	LegacyKeys   []string `json:"-"`
+	ID                string   `json:"id"`
+	Path              string   `json:"path"`
+	Status            string   `json:"status"`
+	Title             string   `json:"title"`
+	Type              string   `json:"type"`
+	Complexity        string   `json:"complexity,omitempty"`
+	Dependencies      []string `json:"dependencies,omitempty"`
+	References        []string `json:"references,omitempty"`
+	Produces          []string `json:"produces,omitempty"`
+	FileScope         []string `json:"file_scope,omitempty"`
+	SecuritySensitive bool     `json:"security_sensitive,omitempty"`
+	FirstH1           string   `json:"-"`
+	Body              string   `json:"-"`
+	LegacyKeys        []string `json:"-"`
 }
 
 type ScenarioRef struct {

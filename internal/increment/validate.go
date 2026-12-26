@@ -299,7 +299,66 @@ func validateTask(workspaceRoot string, task Task, allowedTypes []string, existi
 		})
 	}
 
+	for _, ref := range task.References {
+		if strings.Contains(ref, "..") || strings.ContainsAny(ref, `/\`) {
+			issues = append(issues, Issue{
+				Path:    rp,
+				Field:   "references",
+				Message: fmt.Sprintf("invalid reference slug %q (must be a clean slug without path separators)", ref),
+			})
+			continue
+		}
+		if !isValidReference(workspaceRoot, ref) {
+			issues = append(issues, Issue{
+				Path:    rp,
+				Field:   "references",
+				Message: fmt.Sprintf("unknown reference %q (valid cc-* modules: %s)", ref, strings.Join(KnownCCReferences, ", ")),
+			})
+		}
+	}
+
+	if task.SecuritySensitive && !slices.Contains(task.References, "cc-programacao-defensiva") {
+		issues = append(issues, Issue{
+			Path:    rp,
+			Field:   "references",
+			Message: `security_sensitive: true requires "cc-programacao-defensiva" in references`,
+		})
+	}
+
+	for _, pattern := range task.FileScope {
+		clean := filepath.ToSlash(strings.TrimSpace(pattern))
+		if strings.HasPrefix(clean, "/") || slices.Contains(strings.Split(clean, "/"), "..") {
+			issues = append(issues, Issue{
+				Path:    rp,
+				Field:   "file_scope",
+				Message: fmt.Sprintf("file_scope pattern %q must be relative to the workspace without '..'", pattern),
+			})
+		}
+	}
+
 	return issues
+}
+
+func isValidReference(workspaceRoot, slug string) bool {
+	if slices.Contains(KnownCCReferences, slug) {
+		return true
+	}
+	if strings.HasPrefix(slug, "cc-") {
+		return false
+	}
+	candidates := []string{
+		filepath.Join(workspaceRoot, "sdd", "prompts", "referencias", slug+".md"),
+		filepath.Join(workspaceRoot, "referencias", slug+".md"),
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		candidates = append(candidates, filepath.Join(home, ".sdd", "prompts", "referencias", slug+".md"))
+	}
+	for _, c := range candidates {
+		if fi, err := os.Stat(c); err == nil && !fi.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 func validatePreConsolidateGates(workspaceRoot, incDir, rigor string, tasks []Task) []Issue {
@@ -321,7 +380,14 @@ func validatePreConsolidateGates(workspaceRoot, incDir, rigor string, tasks []Ta
 		})
 	}
 
-	// Review report must be APROVADO for medium/large (and if present for small).
+	// Review report must be APROVADO for medium/large, when any task is security_sensitive, and whenever present for small.
+	hasSecuritySensitive := false
+	for _, t := range tasks {
+		if t.SecuritySensitive {
+			hasSecuritySensitive = true
+			break
+		}
+	}
 	reviewsDir := filepath.Join(incDir, "reviews")
 	reviewPath := filepath.Join(reviewsDir, "review-report.md")
 	if st, err := ParseStatusField(reviewPath); err != nil {
@@ -330,6 +396,12 @@ func validatePreConsolidateGates(workspaceRoot, incDir, rigor string, tasks []Ta
 				Path:    relPath(workspaceRoot, reviewPath),
 				Field:   "review",
 				Message: fmt.Sprintf("reviews/review-report.md is required for rigor %q", rigor),
+			})
+		} else if hasSecuritySensitive {
+			issues = append(issues, Issue{
+				Path:    relPath(workspaceRoot, reviewPath),
+				Field:   "review",
+				Message: "reviews/review-report.md is required when any task has security_sensitive: true",
 			})
 		}
 	} else if st != "APROVADO" {

@@ -3,9 +3,11 @@
 Você é responsável por validar a entrega como consumidor do sistema, exercitando
 UI, API, CLI ou efeitos observáveis definidos pela task.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
-> identificadores, ciclo de status, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e os módulos de referência:
+> - `./referencias/cc-qualidade-testes-e-inspecao.md` (§1 e §4: Qualidade
+>   externa vs interna Cap. 20, testes de fronteira e *dirty tests* ~5:1 Cap. 22);
+> - `./referencias/cc-programacao-defensiva.md` (§3.3: validação nas fronteiras
+>   públicas e mensagens de erro sem vazamento Cap. 8).
 
 ## Entradas obrigatórias
 
@@ -29,14 +31,20 @@ sdd/incrementos/[feature]/bugs.md
 
 1. Leia o incremento SDD, impactos contratuais, o contrato vivo relacionado, PRD, TechSpec, task e
    cenários `SCN-*`.
-2. Monte checklist de QA por cenário:
-   - fluxo;
-   - entrada/payload;
-   - resultado esperado;
+2. Monte checklist de QA por cenário e superfície (Cap. 20, 22 e 29):
+   - fluxo nominal (*clean test*) de cada `SCN-*`;
+   - **fronteiras observáveis** (`abaixo`, `no limite` e `acima`; listas com `0`,
+     `1` e limite máximo);
+   - **entradas sujas (*dirty tests* como consumidor)**: campos vazios/ausentes,
+     payloads acima do limite, tipos/formatos inválidos, chamadas repetidas
+     (idempotência) e tentativas sem permissão/outro tenant;
+   - entrada/payload e resultado esperado (confirmando que erros são claros ao
+     consumidor, distinguem `"vazio"` de `"falha"` e **não vazam** stack trace,
+     SQL ou segredos);
    - cobertura por camada: UI, API, CLI ou efeito observável aplicável;
-   - contrato frontend/backend, quando houver;
-   - Comportamento no impacto contratual;
-   - compatibilidade com comportamento já descrito em `sdd/contratos/`;
+   - contrato frontend/backend e costura `produces`, quando houver;
+   - Comportamento no impacto contratual e *smoke test* integrado com
+     comportamentos já descritos em `sdd/contratos/`;
    - verificação de segurança/isolamento;
    - acessibilidade/performance, quando aplicável;
    - evidência.

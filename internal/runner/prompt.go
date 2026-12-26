@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/cezaraf/sdd-template/internal/increment"
@@ -26,6 +27,24 @@ func resolvePromptLocation(workspaceRoot, filename string) (displayPath string, 
 		}
 	}
 	return filepath.ToSlash(filepath.Join("sdd", "prompts", filename)), ""
+}
+
+func resolveReferenceLocation(workspaceRoot, slug string) string {
+	rel := filepath.Join("referencias", slug+".md")
+	p, _ := resolvePromptLocation(workspaceRoot, rel)
+	return p
+}
+
+func resolveCodeStandardsLocation(workspaceRoot string) string {
+	for _, rel := range []string{
+		filepath.Join("sdd", "code-standards.md"),
+		filepath.Join("docs", "code-standards.md"),
+	} {
+		if fi, err := os.Stat(filepath.Join(workspaceRoot, rel)); err == nil && !fi.IsDir() {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return ""
 }
 
 // ExternalPromptDirs returns unique directories outside workspaceRoot where canonical prompts live.
@@ -52,17 +71,47 @@ func BuildTaskPrompt(workspaceRoot, feature string, task increment.Task, attempt
 	incRel := filepath.ToSlash(filepath.Join("sdd", "incrementos", feature))
 	taskRel := filepath.ToSlash(filepath.Join(incRel, "tasks", task.ID+".md"))
 
+	effectiveRefs := append([]string{}, task.References...)
+	if task.SecuritySensitive && !slices.Contains(effectiveRefs, "cc-programacao-defensiva") {
+		effectiveRefs = append(effectiveRefs, "cc-programacao-defensiva")
+	}
+	if attempt > 1 && strings.TrimSpace(previousErr) != "" && !slices.Contains(effectiveRefs, "cc-depuracao-cientifica") {
+		effectiveRefs = append(effectiveRefs, "cc-depuracao-cientifica")
+	}
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "Execute a etapa 06 do fluxo SDD exclusivamente para a task `%s` do incremento `%s`.\n\n", task.ID, feature)
 	fmt.Fprintf(&b, "1. Leia integralmente `%s` e `%s`.\n", comumPath, step06Path)
-	fmt.Fprintf(&b, "2. Leia o contexto canônico do incremento em `%s/` (incluindo `incremento.yaml`, `brief.md`, `prd.md`, `techspec.md` se existir, `auditoria-especificacao.md`, `impacto-contratual/`, `tasks/INDEX.md`, `%s` e o `.feature` relacionado).\n", incRel, taskRel)
-	fmt.Fprintf(&b, "3. Implemente APENAS o escopo de `%s` (%s), rode todos os testes/gates aplicáveis do projeto.\n", task.ID, task.Title)
-	fmt.Fprintf(&b, "4. Só após os gates verdes: atualize `status: completed` em `%s`, marque a task em `%s/execucao.md` e `%s/tasks/INDEX.md`, e execute `sdd validate %s`.\n", taskRel, incRel, incRel, feature)
-	b.WriteString("5. Não execute outras tasks nesta sessão. Não faça commit, push ou PR. Ignore `.sdd-logs/` (logs desta execução).\n")
+	if len(effectiveRefs) > 0 {
+		resolved := make([]string, 0, len(effectiveRefs))
+		for _, r := range effectiveRefs {
+			resolved = append(resolved, "`"+resolveReferenceLocation(workspaceRoot, r)+"`")
+		}
+		fmt.Fprintf(&b, "2. Carregue e aplique obrigatoriamente os checklists Code Complete desta task: %s.\n", strings.Join(resolved, ", "))
+	} else {
+		b.WriteString("2. Selecione e leia em `referencias/cc-*.md` (conforme `_comum.md`) os módulos Code Complete pertinentes ao tipo desta task antes de editar código.\n")
+	}
+	standardsNote := ""
+	if csPath := resolveCodeStandardsLocation(workspaceRoot); csPath != "" {
+		standardsNote = fmt.Sprintf(", além dos padrões concretos do repositório em `%s`", csPath)
+	}
+	fmt.Fprintf(&b, "3. Leia o contexto canônico do incremento em `%s/` (incluindo `incremento.yaml`, `brief.md`, `prd.md`, `techspec.md` se existir, `auditoria-especificacao.md`, `impacto-contratual/`, `tasks/INDEX.md`, `%s` e o `.feature` relacionado)%s.\n", incRel, taskRel, standardsNote)
+	fmt.Fprintf(&b, "4. Implemente APENAS o escopo de `%s` (%s) seguindo `Stub → Implement → Validate`, preserve o *Test Anchoring* e rode todos os testes/gates aplicáveis do projeto (incluindo fronteiras e *dirty tests*).\n", task.ID, task.Title)
+	if len(task.Produces) > 0 {
+		fmt.Fprintf(&b, "   - Costura(s) obrigatória(s) a entregar (`produces` — não altere unilateralmente): %s.\n", strings.Join(task.Produces, " ; "))
+	}
+	if len(task.FileScope) > 0 {
+		fmt.Fprintf(&b, "   - Escopo esperado de arquivos (`file_scope`): %s.\n", strings.Join(task.FileScope, ", "))
+	}
+	if task.SecuritySensitive {
+		b.WriteString("   - Task marcada com `security_sensitive: true`: aplique *defense-in-depth* rigoroso mesmo dentro de barricadas.\n")
+	}
+	fmt.Fprintf(&b, "5. Só após os gates verdes (zero novos warnings): atualize `status: completed` em `%s`, marque a task em `%s/execucao.md` e `%s/tasks/INDEX.md`, e execute `sdd validate %s`.\n", taskRel, incRel, incRel, feature)
+	b.WriteString("6. Não execute outras tasks nesta sessão. Não faça commit, push ou PR. Ignore `.sdd-logs/` (logs desta execução).\n")
 
 	if attempt > 1 && strings.TrimSpace(previousErr) != "" {
-		fmt.Fprintf(&b, "\n## Correção obrigatória (tentativa %d)\n\n", attempt)
-		b.WriteString("A tentativa anterior desta task falhou com o diagnóstico abaixo. Corrija a causa raiz antes de concluir:\n\n")
+		fmt.Fprintf(&b, "\n## Correção obrigatória (tentativa %d — Depuração Científica)\n\n", attempt)
+		b.WriteString("A tentativa anterior desta task falhou com o diagnóstico abaixo. Aplique `cc-depuracao-cientifica` (`STABILIZE → LOCATE → HYPOTHESIZE → EXPERIMENT → FIX → TEST → SEARCH`): reproduza/inspecione a falha real antes de editar, corrija a causa raiz sem enfraquecer testes (*Test Anchoring*) e verifique padrões irmãos:\n\n")
 		b.WriteString("```text\n")
 		b.WriteString(strings.TrimSpace(previousErr))
 		b.WriteString("\n```\n")

@@ -64,8 +64,9 @@ Uso:
   sdd version
 
 Subcomandos:
-  validate   Valida incremento.yaml, frontmatter/H1 das tasks, DAG sem ciclos,
-             cenários @SCN-* únicos e (com --pre-consolidate) gates do passo 10.
+  validate   Valida incremento.yaml, frontmatter/H1 das tasks, referências cc-*,
+             DAG sem ciclos, cenários @SCN-* únicos e (com --pre-consolidate)
+             gates obrigatórios do passo 10.
   status     Mostra progresso, próxima task elegível e estado dos gates.
   run        Executa tasks pendentes em sessões frescas (Ralph Loop) com TUI
              interativa ou --stream, conduzindo claude, codex, opencode ou
@@ -247,7 +248,14 @@ func cmdStatus(args []string) int {
 			if len(t.Dependencies) > 0 {
 				deps = strings.Join(t.Dependencies, ",")
 			}
-			fmt.Printf("  %-8s [%-11s] %-9s deps:%-12s %s\n", t.ID, t.Status, t.Type, deps, t.Title)
+			extras := ""
+			if t.SecuritySensitive {
+				extras += " [sec]"
+			}
+			if len(t.References) > 0 {
+				extras += fmt.Sprintf(" (refs:%d)", len(t.References))
+			}
+			fmt.Printf("  %-8s [%-11s] %-9s deps:%-12s %s%s\n", t.ID, t.Status, t.Type, deps, t.Title, extras)
 		}
 		return 0
 	}

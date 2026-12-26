@@ -43,6 +43,16 @@ oficiais de tecnologias, comandos, identificadores e campos de protocolo.
   de transcrições ou briefings extensos com múltiplos domínios/stakeholders,
   usada como evidência de entrada para abrir um ou mais incrementos. Congela
   após abrir o primeiro incremento; revisões viram um novo arquivo datado.
+- **Padrões de código do projeto** (`sdd/code-standards.md`, opcional): guia
+  enxuto (`< 300` linhas) com exemplos contrastivos (`CERTO` vs `ERRADO`),
+  tratamento de erros, convenções reais e arquivos exemplares extraídos do
+  repositório pelo passo `05-instalar-rules-skills.md` (com cabeçalho
+  `<!-- base-commit: ... -->`) para evitar que agentes gerem dialetos genéricos.
+- **Referências Code Complete** (`referencias/cc-*.md`, instaladas ao lado deste
+  `_comum.md`): 10 módulos temáticos cobrindo os requisitos, métricas e
+  checklists de *Code Complete, 2nd Ed.* (Steve McConnell) e mecânicas de
+  engenharia do `code-foundations`, carregados **sob demanda** conforme a etapa
+  e o campo `references` de cada `task_NN.md`.
 
 ## Contexto canônico do incremento
 
@@ -50,6 +60,7 @@ Salvo instrução específica do prompt, leia integralmente:
 
 ```text
 sdd/contexto-projeto.md                       (quando existir)
+sdd/code-standards.md                         (quando existir, especialmente em 02, 06, 07 e 09)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
 sdd/incrementos/[feature]/prd.md
@@ -97,9 +108,13 @@ está concluída quando:
    estrito e listados para verificação manual no QA (`08`); a evidência manual
    é condição de aprovação do QA (`08`) e da consolidação (`10`), não da
    conclusão da task;
-3. os gates do projeto passaram (lint, typecheck, build, testes, E2E aplicável);
-4. `sdd validate [feature]` passou;
-5. nenhuma regra crítica foi violada (contratos, segredos, escopo).
+3. os gates do projeto passaram (lint, typecheck, build, testes, E2E aplicável)
+   com **zero novos warnings** e ***Test Anchoring* intacto** (nenhum teste
+   existente foi removido, pulado ou enfraquecido);
+4. os invariantes de construção (*Code Complete*) e os checklists `referencias/cc-*.md`
+   atribuídos à task foram respeitados;
+5. `sdd validate [feature]` passou;
+6. nenhuma regra crítica foi violada (contratos, segredos, escopo, costuras `produces`).
 
 ## Esquema de identificadores
 
@@ -240,3 +255,73 @@ Sem commit, push ou PR sem autorização explícita do usuário.
   fronteiras externas.
 - Não exponha segredos em logs, fixtures, snapshots ou relatórios.
 - Não suprima lint, typecheck ou teste para "passar".
+
+## Disciplina de engenharia e construção (Code Complete + Code Foundations)
+
+Qualidade de construção não é acidental. Em toda geração, edição, depuração ou
+revisão de código, escolha a opção que: **(1)** reduz a probabilidade de
+defeito, **(2)** facilita a leitura humana e a inspeção local, **(3)** mantém o
+fluxo de controle simples e visível, **(4)** explicita o significado e as
+invariantes dos dados e **(5)** protege as fronteiras de confiança. Nunca troque
+clareza por truques compactos ou idiomatismos da moda.
+
+### Módulos temáticos sob demanda (`referencias/cc-*.md`)
+
+Os checklists completos ficam na subpasta `referencias/` no mesmo diretório
+deste `_comum.md` (`sdd/prompts/referencias/` no projeto ou
+`~/.sdd/prompts/referencias/` no global). **Não carregue todos de uma vez**:
+leia apenas os módulos exigidos pela etapa atual ou listados em `references:` no
+frontmatter da `task_NN.md`:
+
+| Slug (`references`) | Capítulos (*Code Complete 2*) | Quando carregar |
+| --- | --- | --- |
+| `cc-prerequisitos-e-arquitetura` | Cap. 1–4, 27–30 + `clarify`/`planning` | `discovery`, `00`–`04` (clarificação por hipóteses, checklists de Requisitos, Arquitetura, Decisões de Construção, Integração e costuras `produces`) |
+| `cc-design-rotinas-e-classes` | Cap. 5, 6, 7 | `02`, `06`, `07`, `09` ao desenhar ou revisar módulos, classes, interfaces, herança/contenção, coesão, acoplamento e assinaturas |
+| `cc-dados-variaveis-e-nomes` | Cap. 10, 11, 12, 13 | `06`, `07`, `09` ao modelar tipos, escopo/vida de variáveis, nomenclatura do domínio, números/moeda, enums, structs e estado compartilhado |
+| `cc-fluxo-de-controle` | Cap. 14, 15, 16, 17, 18, 19 | `06`, `07`, `09` em lógica condicional, laços, recursão, fluxos assíncronos e substituição de ramos por métodos orientados a tabelas |
+| `cc-programacao-defensiva` | Cap. 8 | `02`, `04`, `06`, `07`, `08`, `09` em fronteiras de entrada, barricadas, tratamento de erros/exceções e **sempre** que `security_sensitive: true` |
+| `cc-pseudocodigo-clareza-e-docs` | Cap. 9, 31, 32 + `code-clarity` | `06`, `07`, `10` ao projetar rotinas não triviais via PPP, *Comments-First*, layout e sincronia de `README`/`AGENTS`/`code-standards` |
+| `cc-qualidade-testes-e-inspecao` | Cap. 20, 21, 22 + `post-gate` | `02`, `03`, `04`, `06`, `07`, `08` para derivação de testes (McCabe, fronteiras, *5:1 dirty:clean*), anomalias de dados e inspeção `TRACE` |
+| `cc-depuracao-cientifica` | Cap. 23 | `09` (obrigatório) e retentativas de falha no `06` (`STABILIZE → LOCATE → HYPOTHESIZE → EXPERIMENT → FIX → TEST → SEARCH`) |
+| `cc-refatoracao-segura` | Cap. 24 | `06` (`type: refactor` ou limpeza estrutural) e `09` (*fix first, then refactor*, *code smells* e rigor em mudanças de 1–5 linhas) |
+| `cc-performance-e-padroes` | Cap. 25, 26, 28, 30, 33–35 + `code-standards` | `02`/`06`/`07` quando houver meta de performance (*Measure-First*) e `05` ao gerar/atualizar `sdd/code-standards.md` |
+
+### Invariantes e limiares rápidos (sempre ativos em `06`–`09`)
+
+- **Rotinas e classes (Cap. 5–7)**: coesão funcional (descrevível sem `"e"`),
+  `≤ 7` parâmetros (zero flag booleana de modo), **contenção por padrão** sobre
+  herança (herança exige LSP estrito e profundidade `< 3`), `≤ 7` membros de
+  dados, Lei de Demeter e falha sempre distinguível de retorno vazio/zero/`null`.
+- **Dados e nomes (Cap. 10–13)**: menor escopo e *live time* possíveis, um único
+  propósito por variável, nomes precisos do domínio (unidades explícitas, zero
+  `temp`/`data`/`flag`, zero *magic numbers/strings*), enums para conjuntos
+  fechados e sem `float` para valores monetários nem `==` direto em floats.
+- **Fluxo de controle (Cap. 14–19)**: aninhamento `≤ 3` níveis, *guard clauses*
+  na entrada e caso nominal no `if`, McCabe `≤ 10` (`20+` exige refatoração),
+  predicados booleanos nomeados, ordem da reta numérica (`MIN <= x && x <= MAX`),
+  `default`/`else` detectando valores inesperados e laços com função única e
+  parada garantida.
+- **Programação defensiva (Cap. 8)**: validar toda entrada externa na barricada
+  (APIs internas via rede/processo/BD contam como externas; caminhos de
+  `auth`/`crypto`/`PII`/`RBAC` revalidam com *defense-in-depth*), `assert`
+  somente para bugs impossíveis **sem efeito colateral**, zero `catch` vazio e
+  zero `catch-log-continue` silencioso.
+- **Testes, refatoração e performance (Cap. 22, 24–26)**: *Test Anchoring*
+  estrito (conjunto verde só cresce), testes cobrindo fronteiras
+  (`abaixo/no/acima`) e *dirty tests* (além do *happy path*), **nunca misturar
+  bugfix com refatoração estrutural**, rigor integral em mudanças de `1–5`
+  linhas e **zero otimização de performance sem medição antes/depois**.
+
+### Clarificação por hipóteses e *Decide-or-Escalate*
+
+- **Na especificação (`discovery`, `00`–`04`)**: nunca pergunte ao usuário o que
+  o próprio repositório responde. Quando houver lacuna de negócio/contrato,
+  identifique o eixo de discordância entre 2–4 hipóteses e pergunte mostrando
+  exemplos comportamentais diferenciais com sua recomendação.
+- **Na construção (`06`)**: resolva detalhes locais de implementação consultando,
+  nesta ordem: task/`produces` → TechSpec/PRD/impacto contratual →
+  `sdd/code-standards.md` e padrões existentes do código → opção mais
+  reversível, registrando decisões relevantes. Pare e escale ao usuário
+  **somente diante de uma *one-way door*** (alterar costura `produces` entre
+  tasks, mudar escopo/contrato, decisão de segurança/auth, migração destrutiva
+  não prevista ou API pública não especificada).

@@ -300,7 +300,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
   if [ "$SCOPE" = "project" ] && [ -e "$HOME/.local/bin/sdd" ]; then
     info "Nota: ~/.local/bin/sdd foi preservado (compartilhado entre projetos; use --global --uninstall para removê-lo)."
   fi
-  note_done "removido (dados do processo preservados: sdd/contexto-projeto.md, sdd/discovery, sdd/contratos, sdd/incrementos, sdd/historico)"
+  note_done "removido (dados do processo preservados: sdd/contexto-projeto.md, sdd/code-standards.md, sdd/discovery, sdd/contratos, sdd/incrementos, sdd/historico)"
   exit 0
 fi
 
@@ -386,11 +386,34 @@ for name in $INACTIVE_PROMPTS; do
   [ -e "$OPENCODE_CMDS/$slug.md" ] && run rm -f "$OPENCODE_CMDS/$slug.md"
 done
 run cp "$SRC_DIR/_comum.md" "$CANON_DIR/_comum.md"
+REF_COUNT=0
+if [ -d "$SRC_DIR/referencias" ]; then
+  run mkdir -p "$CANON_DIR/referencias"
+  if [ -d "$CANON_DIR/referencias" ]; then
+    for old_ref in "$CANON_DIR/referencias"/cc-*.md; do
+      [ -e "$old_ref" ] || continue
+      base_ref="$(basename "$old_ref")"
+      [ -f "$SRC_DIR/referencias/$base_ref" ] || run rm -f "$old_ref"
+    done
+  fi
+  for ref_file in "$SRC_DIR/referencias"/*.md; do
+    [ -f "$ref_file" ] || continue
+    run cp "$ref_file" "$CANON_DIR/referencias/$(basename "$ref_file")"
+    REF_COUNT=$((REF_COUNT + 1))
+  done
+elif [ -d "$CANON_DIR/referencias" ]; then
+  # remove referências órfãs ao fazer downgrade para refs anteriores
+  run rm -rf "$CANON_DIR/referencias"
+fi
 if [ -f "$SRC_DIR/docs/guia-para-leigos.md" ]; then
   run mkdir -p "$CANON_DIR/docs"
   run cp "$SRC_DIR/docs/guia-para-leigos.md" "$CANON_DIR/docs/guia-para-leigos.md"
 fi
-note_done "prompts canônicos ($ACTIVE_COUNT etapas + _comum.md)"
+if [ "$REF_COUNT" -gt 0 ]; then
+  note_done "prompts canônicos ($ACTIVE_COUNT etapas + _comum.md + $REF_COUNT referências Code Complete)"
+else
+  note_done "prompts canônicos ($ACTIVE_COUNT etapas + _comum.md)"
+fi
 
 # --------------------------------------------------- 2. adaptadores por ferramenta
 
@@ -636,6 +659,10 @@ if [ "$SCOPE" = "project" ]; then
     TMP_BLOCK="$(mktemp)"
     contexto_line=""
     [ "$HAS_CONTEXTO" -eq 1 ] && contexto_line="- Contexto de domínio e restrições do projeto (quando existir): \`sdd/contexto-projeto.md\`."
+    standards_line=""
+    grep -q 'code-standards\.md' "$SRC_DIR/05-instalar-rules-skills.md" 2>/dev/null && standards_line="- Padrões concretos de código do projeto (quando existir): \`sdd/code-standards.md\`."
+    refs_line=""
+    [ "$REF_COUNT" -gt 0 ] && refs_line="- Checklists *Code Complete* sob demanda: \`sdd/prompts/referencias/cc-*.md\`."
     discovery_line=""
     [ -f "$SRC_DIR/discovery-requisitos.md" ] && discovery_line="- Discovery opcional (transcrições/briefings extensos): \`sdd/prompts/discovery-requisitos.md\` (\`$PREFIX-discovery\`)."
     cat >"$TMP_BLOCK" <<EOF
@@ -643,7 +670,9 @@ $MARKER_BEGIN
 Este projeto usa o fluxo SDD (Spec-Driven Development).
 
 - Regras compartilhadas: \`sdd/prompts/_comum.md\` (leitura obrigatória).
-${contexto_line:+$contexto_line
+${refs_line:+$refs_line
+}${contexto_line:+$contexto_line
+}${standards_line:+$standards_line
 }${discovery_line:+$discovery_line
 }- Etapas do fluxo: \`sdd/prompts/00-*.md\` … \`10-*.md\`, instaladas como
   skills/commands \`$PREFIX-*\` nas ferramentas selecionadas (\`$TOOLS\`).
@@ -792,9 +821,9 @@ echo "  agents isolados   : $PREFIX-auditor-especificacao, $PREFIX-revisor-imple
 if [ "$SCOPE" = "project" ]; then
   echo "  projeto           : sdd/{config.toml,contratos,incrementos,historico}"
   if [ "$HAS_CONTEXTO" -eq 1 ] && [ -f "$SRC_DIR/discovery-requisitos.md" ]; then
-    echo "  sob demanda       : sdd/contexto-projeto.md ($PREFIX-instalar-rules-skills) e sdd/discovery/ ($PREFIX-discovery)"
+    echo "  sob demanda       : sdd/{contexto-projeto.md,code-standards.md} ($PREFIX-instalar-rules-skills) e sdd/discovery/ ($PREFIX-discovery)"
   elif [ "$HAS_CONTEXTO" -eq 1 ]; then
-    echo "  sob demanda       : sdd/contexto-projeto.md ($PREFIX-instalar-rules-skills)"
+    echo "  sob demanda       : sdd/{contexto-projeto.md,code-standards.md} ($PREFIX-instalar-rules-skills)"
   elif [ -f "$SRC_DIR/discovery-requisitos.md" ]; then
     echo "  sob demanda       : sdd/discovery/ ($PREFIX-discovery)"
   fi

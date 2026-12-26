@@ -24,7 +24,9 @@ O fluxo se organiza todo dentro da pasta `sdd/`:
 
 ```text
 sdd/config.toml         → configurações da CLI `sdd` (agente padrão, tipos de task)
-sdd/contexto-projeto.md → glossário, papéis, legado, SLAs e compliance (opcional, via passo 05)
+sdd/contexto-projeto.md → glossário, papéis, legado, SLAs, compliance e postura de qualidade (opcional, via passo 05)
+sdd/code-standards.md   → exemplos reais do que fazer/evitar no código deste repositório (opcional, via passo 05)
+sdd/prompts/referencias/→ checklists sob demanda do livro Code Complete para guiar construção, testes e debug
 sdd/discovery/          → análises pré-00 de reuniões/briefings extensos (opcional)
 sdd/contratos/          → o que o sistema faz HOJE (o manual oficial)
 sdd/incrementos/        → o que estamos entregando AGORA (PRD, TechSpec, tasks, QA, tudo junto)
@@ -85,16 +87,22 @@ segue assim:
    contradizendo o manual oficial. Só `PRONTO` libera a implementação — é um
    portão, não uma sugestão.
 
-6. **Execução (passo 06)** — O agente (ou a pessoa) implementa task por task,
-   com testes que citam os cenários. Regra de ouro: ninguém edita o manual
-   oficial durante a implementação.
+6. **Execução (passo 06)** — O agente (ou a pessoa) carrega apenas os checklists
+   de engenharia do *Code Complete* indicados na task, desenha a interface,
+   implementa e valida com testes que citam os cenários, limites e dados
+   inválidos (*dirty tests*), sem jamais quebrar testes antigos. Regra de ouro:
+   ninguém edita o manual oficial durante a implementação.
 
-7. **Review e QA (passos 07 e 08)** — O review lê o código procurando bugs e
-   violações de contrato; o QA usa o sistema como um usuário usaria. Problemas
-   viram registros com severidade (`P0` é gravíssimo, `P3` é cosmético).
+7. **Review e QA (passos 07 e 08)** — O review roda os testes primeiro e rastreia
+   linha a linha o código procurando bugs demonstráveis, falhas defensivas e
+   violações de contrato; o QA usa o sistema como um consumidor real testando
+   também limites e entradas ruins. Problemas viram registros com severidade
+   (`P0` é gravíssimo, `P3` é cosmético).
 
-8. **Bugfix (passo 09, se precisar)** — Corrige causa raiz, cria teste de
-   regressão, e volta para review/QA até passar.
+8. **Bugfix (passo 09, se precisar)** — Segue o método científico (reproduz a
+   falha antes de mexer, isola a hipótese, corrige a causa raiz sem misturar
+   limpeza cosmética, cria teste de regressão e procura defeitos irmãos no
+   repositório), voltando para review/QA até passar.
 
 9. **Fechamento (passo 10)** — Com tudo verde, a proposta de alteração é
    aplicada ao manual oficial, e a pasta inteira da entrega vai para o arquivo

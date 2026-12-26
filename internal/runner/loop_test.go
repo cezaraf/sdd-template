@@ -190,3 +190,60 @@ func TestLoopBlocksWhenAuditNotPronto(t *testing.T) {
 		t.Fatalf("expected PRONTO gate error, got %v", summary.Err)
 	}
 }
+
+func TestBuildTaskPromptIncludesCCReferencesCodeStandardsSeamsAndRetryDebugging(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("sdd/prompts/_comum.md", "# Comum\n")
+	write("sdd/prompts/06-executar-task.md", "# 06\n")
+	write("sdd/prompts/referencias/cc-design-rotinas-e-classes.md", "# Rotinas\n")
+	write("sdd/prompts/referencias/cc-programacao-defensiva.md", "# Defensiva\n")
+	write("sdd/prompts/referencias/cc-depuracao-cientifica.md", "# Debug\n")
+	write("sdd/code-standards.md", "# Standards\n")
+
+	task := increment.Task{
+		ID:                "task_01",
+		Title:             "Task 1.0: Autenticar token",
+		Type:              "backend",
+		References:        []string{"cc-design-rotinas-e-classes"},
+		Produces:          []string{"ValidateToken(ctx, raw) -> Claims"},
+		FileScope:         []string{"internal/auth/**"},
+		SecuritySensitive: true,
+	}
+
+	p1 := BuildTaskPrompt(root, "auth-jwt", task, 1, "")
+	for _, want := range []string{
+		"sdd/prompts/referencias/cc-design-rotinas-e-classes.md",
+		"sdd/prompts/referencias/cc-programacao-defensiva.md",
+		"sdd/code-standards.md",
+		"ValidateToken(ctx, raw) -> Claims",
+		"internal/auth/**",
+		"security_sensitive: true",
+	} {
+		if !strings.Contains(p1, want) {
+			t.Errorf("attempt 1 prompt missing %q:\n%s", want, p1)
+		}
+	}
+	if strings.Contains(p1, "cc-depuracao-cientifica.md") {
+		t.Errorf("attempt 1 should not auto-inject cc-depuracao-cientifica:\n%s", p1)
+	}
+
+	p2 := BuildTaskPrompt(root, "auth-jwt", task, 2, "FAIL: TestTokenExpired")
+	for _, want := range []string{
+		"sdd/prompts/referencias/cc-depuracao-cientifica.md",
+		"STABILIZE → LOCATE → HYPOTHESIZE → EXPERIMENT → FIX → TEST → SEARCH",
+		"FAIL: TestTokenExpired",
+	} {
+		if !strings.Contains(p2, want) {
+			t.Errorf("attempt 2 retry prompt missing %q:\n%s", want, p2)
+		}
+	}
+}

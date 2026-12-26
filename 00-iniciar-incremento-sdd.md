@@ -4,9 +4,9 @@ Você é responsável por iniciar um incremento SDD canônico, escolhendo o nív
 rigor adequado e criando a pasta versionada da entrega antes de qualquer
 implementação.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
-> identificadores, ciclo de status, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e `./referencias/cc-prerequisitos-e-arquitetura.md`
+> (§1–§2: pré-requisitos upstream e calibração de cerimônia dos Cap. 3 e 27 do
+> *Code Complete*) antes de executar este prompt.
 
 Um incremento não é um PRD: o incremento é a entrega completa (brief, PRD,
 TechSpec, impactos contratuais, tasks, review, QA, bugfix e fechamento); o PRD
@@ -78,7 +78,7 @@ Escolha uma:
 
 | Trilha   | Sequência de prompts                                                                                    |
 |----------|---------------------------------------------------------------------------------------------------------|
-| `small`  | 00 → 01 (PRD enxuto) → 03 → 04 (leve) → 06 → 08 → 10; pula 02; 07 opcional conforme risco; 09 somente se houver bug. |
+| `small`  | 00 → 01 (PRD enxuto) → 03 → 04 (leve) → 06 → 08 → 10; pula 02; 07 opcional conforme risco (**obrigatório** se houver task `security_sensitive: true`); 09 somente se houver bug. |
 | `medium` | 00 → 01 → 02 → 03 → 04 → 06 → 07 → 08 → 10; 09 quando houver bug.                                        |
 | `large`  | Fluxo completo 00 → 10.                                                                                  |
 
@@ -89,11 +89,15 @@ projeto mudarem.
 
 ## Fluxo
 
-1. Leia a solicitação do usuário (e eventual documento de `sdd/discovery/`).
-2. Consulte `sdd/contexto-projeto.md` e `sdd/contratos/` quando existirem; se
-   `sdd/contexto-projeto.md` não existir, recomende rodar
-   `05-instalar-rules-skills.md` em modo bootstrap (sem bloquear a triagem).
-3. Faça perguntas objetivas somente se a classificação de rigor, escopo ou risco
+1. Leia a solicitação do usuário (e eventual documento de `sdd/discovery/`),
+   separando o **problema de domínio** de eventual solução técnica pré-sugerida
+   (`PRE-01` — *Measure Twice, Cut Once*).
+2. Consulte `sdd/contexto-projeto.md`, `sdd/code-standards.md` e `sdd/contratos/`
+   quando existirem; se `sdd/contexto-projeto.md` ou `sdd/code-standards.md` não
+   existirem, recomende rodar `05-instalar-rules-skills.md` em modo bootstrap
+   (sem bloquear a triagem).
+3. Faça perguntas objetivas (focadas no eixo de discordância e sem perguntar o
+   que o código já responde) somente se a classificação de rigor, escopo ou risco
    não puder ser decidida com segurança.
 4. Escolha `small`, `medium` ou `large` e justifique em uma frase (qualquer
    rigor sugerido em `sdd/discovery/` é apenas indicativo — a decisão é desta

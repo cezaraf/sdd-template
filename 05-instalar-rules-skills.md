@@ -5,9 +5,11 @@ Você é responsável por criar ou atualizar a governança local do projeto:
 agentes executem incrementos SDD e tasks com segurança e consistência.
 Este passo é setup de governança do projeto, não etapa do fluxo por incremento.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
-> identificadores, ciclo de status, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e os módulos de referência:
+> - `./referencias/cc-performance-e-padroes.md` (Parte B: geração e manutenção
+>   de `sdd/code-standards.md` com exemplos contrastivos `DO/DON'T`);
+> - `./referencias/cc-prerequisitos-e-arquitetura.md` (§5: Decisões-Chave de
+>   Construção do *Code Complete* Cap. 4).
 
 ## Modos de execução
 
@@ -26,9 +28,10 @@ Bootstrap do projeto:
 
 ```text
 sdd/contexto-projeto.md              (se existir)
+sdd/code-standards.md                (se existir)
 sdd/contratos/                       (se existir)
 README/scripts/manifests do projeto  (stack e comandos reais)
-estrutura de diretórios do repositório
+estrutura de diretórios e código real do repositório
 ```
 
 Atualização por incremento — leia também (para incremento já consolidado, leia
@@ -61,6 +64,7 @@ Crie ou atualize, conforme o projeto:
 AGENTS.md
 CLAUDE.md
 sdd/contexto-projeto.md
+sdd/code-standards.md
 .claude/rules/
 .claude/skills/
 .mcp.json
@@ -84,7 +88,8 @@ Inclua:
 - stack e comandos reais;
 - Definition of Done;
 - estrutura SDD canônica: `sdd/config.toml`, `sdd/contexto-projeto.md`,
-  `sdd/discovery`, `sdd/contratos`, `sdd/incrementos/[feature]`, `sdd/historico`;
+  `sdd/code-standards.md`, `sdd/discovery`, `sdd/contratos`,
+  `sdd/incrementos/[feature]`, `sdd/historico` e `referencias/cc-*.md`;
 - regra de precedência entre contrato vivo, impacto contratual e task executável;
 - mapa de backend, frontend, contratos compartilhados e comandos de teste por
   camada, quando o projeto for full-stack;
@@ -98,10 +103,11 @@ sdd run [feature] --agent codex
 
 - regras de idioma/documentação;
 - regras de segurança e segredos;
-- regra de leitura obrigatória de `sdd/contexto-projeto.md` (quando existir),
-  `sdd/incrementos/[feature]/` (`incremento.yaml`, `brief.md`, `prd.md`,
-  `techspec.md`, `tasks/INDEX.md`, `tasks/task_NN.md`, `tasks/feature/*.feature`)
-  e contratos vivos relacionados;
+- regra de leitura obrigatória de `sdd/contexto-projeto.md` e
+  `sdd/code-standards.md` (quando existirem), `sdd/incrementos/[feature]/`
+  (`incremento.yaml`, `brief.md`, `prd.md`, `techspec.md`, `tasks/INDEX.md`,
+  `tasks/task_NN.md`, `tasks/feature/*.feature`), módulos `referencias/cc-*.md`
+  listados na task e contratos vivos relacionados;
 - política de fechamento: só `10-consolidar-contrato-vivo.md` consolida impactos em
   `sdd/contratos/`;
 - política de git (frase canônica de `_comum.md`): "Sem commit, push ou PR
@@ -150,10 +156,33 @@ sdd/contexto-projeto.md` registradas em discovery, PRD ou TechSpec.
 
 - [Restrições de fornecedores, contratos ou prazos críticos de release — ou "Nenhuma registrada"]
 
+## Postura de qualidade e decisões transversais (Code Complete Cap. 3 / Cap. 4 / Cap. 8)
+
+- **Corretude vs robustez padrão do domínio:** [Corretude / Robustez / Equilibrado — justificativa ou `[A CONFIRMAR]`]
+- **Restrições transversais de construção:** [ex.: precisão monetária em centavos, timezone UTC, política de barricadas/erros ou remissão a `sdd/code-standards.md`]
+
 ## Glossário do domínio
 
 - **[Termo]:** [significado exato no projeto — ex.: `"em tempo real"` = a confirmar por feature]
 ```
+
+## Geração e manutenção de `sdd/code-standards.md` (Code Complete Cap. 4/31 + `code-standards`)
+
+Quando o repositório já possuir código-fonte (em bootstrap de repo existente ou
+após o primeiro incremento implementado), crie ou atualize `sdd/code-standards.md`
+seguindo `referencias/cc-performance-e-padroes.md` (Parte B):
+
+1. Verifique `<!-- base-commit: <sha> -->` no topo de `sdd/code-standards.md`:
+   - `0` commits desde `base-commit` → pule;
+   - `1–20` commits → atualize apenas seções tocadas pelo `git diff <base-commit>..HEAD`;
+   - `21+` commits ou arquivo ausente → faça amostragem em largura do repositório.
+2. Escreva apenas convenções reais do projeto (`< 300` linhas), com pares
+   contrastivos `CERTO` vs `ERRADO`, estratégia de erros, direção de imports,
+   padrões de teste, nomenclatura, organização de arquivos, decisões não óbvias
+   e **arquivos exemplares** (*gold standards*). Toda seção deve ter snippet ou
+   ponteiro de arquivo real (zero conselho genérico). Se o repositório ainda não
+   tiver código de produto no bootstrap zero, crie um esqueleto mínimo marcado
+   para preenchimento após o primeiro incremento.
 
 ## Rules recomendadas
 
@@ -225,9 +254,10 @@ prefira Context7 se disponível. Nunca grave segredos em `.mcp.json`; use env va
 
 ## Checklist
 
-- [ ] AGENTS.md/CLAUDE.md apontam para `sdd/incrementos/[feature]/` e `sdd/contexto-projeto.md`.
-- [ ] AGENTS.md/CLAUDE.md explicam `sdd/config.toml`, `sdd/contexto-projeto.md`, `sdd/discovery`, `sdd/contratos`, `sdd/incrementos` e `sdd/historico`.
+- [ ] AGENTS.md/CLAUDE.md apontam para `sdd/incrementos/[feature]/`, `sdd/contexto-projeto.md`, `sdd/code-standards.md` e `referencias/cc-*.md`.
+- [ ] AGENTS.md/CLAUDE.md explicam `sdd/config.toml`, `sdd/contexto-projeto.md`, `sdd/code-standards.md`, `sdd/discovery`, `sdd/contratos`, `sdd/incrementos` e `sdd/historico`.
 - [ ] `sdd/contexto-projeto.md` criado ou atualizado sem inventar SLAs, compliance ou contratos (`[A CONFIRMAR]` no que faltar).
+- [ ] `sdd/code-standards.md` criado ou atualizado com `<!-- base-commit -->` e exemplos/ponteiros reais do repositório (sem prosa genérica).
 - [ ] Rules impedem atualização direta de `sdd/contratos/` antes do fechamento.
 - [ ] Rules citam `tasks/task_NN.md` e validação via `sdd validate [feature]`.
 - [ ] Governança orienta tasks backend/frontend e validação de contratos quando aplicável.

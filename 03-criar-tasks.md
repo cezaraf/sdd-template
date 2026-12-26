@@ -3,9 +3,11 @@
 Você é um especialista em decomposição de trabalho orientada por contratos
 canônicos, BDD/Gherkin e validação determinística pela CLI `sdd`.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
-> identificadores, ciclo de status, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e os módulos de referência:
+> - `./referencias/cc-prerequisitos-e-arquitetura.md` (§5: costuras `produces` e
+>   integração incremental Cap. 29);
+> - `./referencias/cc-qualidade-testes-e-inspecao.md` (§1: geração de casos de
+>   teste Cap. 22 — fronteiras e *dirty tests* ~5:1).
 
 ## Entradas obrigatórias
 
@@ -71,6 +73,33 @@ sdd/incrementos/[feature]/qa/
   justificativa `"sem caminho de erro/limite aplicável"`). Use `@MANUAL-ONLY`
   com justificativa na `task_NN.md` apenas quando a automação for tecnicamente
   inviável.
+- Cada `task_NN.md` deve selecionar em `references:` (no frontmatter) os **1 a 4
+  módulos `cc-*`** de `_comum.md` aplicáveis ao trabalho da task, para que a
+  execução (`06` / `sdd run`) e o review (`07`) carreguem apenas os checklists
+  certos sob demanda:
+  - código de domínio/serviço/componente → `cc-design-rotinas-e-classes`,
+    `cc-dados-variaveis-e-nomes`, `cc-fluxo-de-controle`,
+    `cc-qualidade-testes-e-inspecao`;
+  - entrada externa, API, CLI, persistência, auth, PII/LGPD → incluir
+    obrigatoriamente `cc-programacao-defensiva`;
+  - algoritmo novo, rotina complexa ou documentação pública → incluir
+    `cc-pseudocodigo-clareza-e-docs`;
+  - `type: refactor` → incluir `cc-refatoracao-segura`;
+  - `type: bugfix` → incluir `cc-depuracao-cientifica` e `cc-refatoracao-segura`;
+  - otimização/meta de latência ou memória → incluir `cc-performance-e-padroes`;
+  - `references: []` só é aceitável em task puramente mecânica/configuração, com
+    justificativa explícita no corpo da task.
+- Declare `produces:` (costura explícita) em toda task consumida por outra:
+  especifique o contrato concreto entregue (assinatura, tipo, endpoint/rota,
+  schema, evento ou arquivo), nunca texto vago.
+- Marque `security_sensitive: true` em toda task que toque autenticação,
+  autorização/RBAC, isolamento multi-tenant, criptografia, segredos, PII/LGPD,
+  billing, desserialização ou entrada externa hostil (isso obriga *defense-in-depth*
+  no `06` e torna o review `07` obrigatório mesmo na trilha `small`).
+- Em `Testes planejados` (`TST-*`), cubra cada `SCN-*` (piso) **e** adicione
+  casos explícitos de **fronteira** (`abaixo / no limite / acima`) e ***dirty
+  tests*** (dados vazios, excessivos, tipo/formato inválido, falha de fronteira
+  externa — Cap. 22).
 - Cada `task_NN.md` deve validar em `sdd validate [feature]`.
 - Quando `techspec.md` indicar impacto em backend e frontend, gere tasks dos
   dois tipos (`type: backend` e `type: frontend`) com dependências explícitas.
@@ -78,9 +107,12 @@ sdd/incrementos/[feature]/qa/
   frontend. Se uma entrega for indivisível, registre a justificativa na task e
   no `INDEX.md`.
 
-## Frontmatter obrigatório de `task_NN.md`
+## Frontmatter de `task_NN.md`
 
-O `title` deve ser exatamente igual ao primeiro H1.
+O `title` deve ser exatamente igual ao primeiro H1. Campos obrigatórios:
+`status`, `title`, `type`, `complexity` e `dependencies`. Campos de engenharia
+recomendados (validados pela CLI `sdd` e repassados automaticamente pelo
+`sdd run`): `references`, `produces`, `file_scope` e `security_sensitive`.
 
 ```markdown
 ---
@@ -90,6 +122,15 @@ type: backend
 complexity: medium
 dependencies:
   - task_01
+references:
+  - cc-design-rotinas-e-classes
+  - cc-programacao-defensiva
+  - cc-qualidade-testes-e-inspecao
+produces:
+  - "POST /api/itens -> ItemDTO (201, 400, 403)"
+file_scope:
+  - "internal/itens/**"
+security_sensitive: false
 ---
 
 # Task N.0: [título]
@@ -102,6 +143,17 @@ Valores permitidos:
   `chore`, `bugfix` (ou os tipos configurados em `sdd/config.toml`)
 - `complexity`: `low`, `medium`, `high` ou `critical`
 - `dependencies`: lista de IDs `task_NN` ou `[]`
+- `references` (opcional no validador para retrocompatibilidade; obrigatório ao
+  gerar novas tasks): lista dos slugs `cc-*` definidos em `_comum.md` (ou `[]`
+  com justificativa em tasks puramente mecânicas)
+- `produces` (opcional): lista de contratos/costuras concretos entregues para
+  tasks dependentes
+- `file_scope` (opcional): lista de globs/caminhos que delimitam onde a task
+  deve atuar
+- `security_sensitive` (opcional, booleano): `true` quando tocar auth, RBAC,
+  criptografia, segredos, PII/LGPD, desserialização ou input não confiável
+  crítico (exige `cc-programacao-defensiva` em `references` e bloqueia
+  consolidação sem `review-report.md` aprovado, inclusive na trilha `small`)
 
 ## Estrutura de cada task
 
@@ -112,6 +164,15 @@ title: "Task N.0: [título]"
 type: backend
 complexity: medium
 dependencies: []
+references:
+  - cc-design-rotinas-e-classes
+  - cc-dados-variaveis-e-nomes
+  - cc-fluxo-de-controle
+  - cc-programacao-defensiva
+  - cc-qualidade-testes-e-inspecao
+produces: []
+file_scope: []
+security_sensitive: false
 ---
 
 # Task N.0: [título]
@@ -171,20 +232,26 @@ dependencies: []
 - [ ] N.8 Para task backend: validar endpoints/serviços, persistência, autorização e payloads consumidos pelo frontend
 - [ ] N.9 Para task frontend: validar rotas/telas, estados de UI, acessibilidade e consumo do contrato backend
 
-## Detalhes de implementação
+## Detalhes de implementação e guardrails
 
-Consultar `techspec.md`. Não repetir detalhes extensos aqui.
+Consultar `techspec.md` e os módulos listados em `references:` (`referencias/cc-*.md`).
+Não repetir detalhes extensos aqui.
+- Costura entregue (`produces`): [assinatura/rota/tipo/schema ou "Nenhuma costura externa"]
+- Casos de borda e invariantes defensivos: [limites, nulos, falhas externas, barricada]
+- Rollback (obrigatório se houver migração, deleção ou ação irreversível): [ação compensatória ou "Reversão simples em código"]
 
 ## Critérios de sucesso
 
 - Cenários `SCN-*` automatizáveis verdes (e cenários `@MANUAL-ONLY` listados para verificação manual no QA).
-- Regras de negócio aplicadas.
-- Segurança, privacidade e isolamento respeitados.
-- `lint`, `typecheck`, `build`, `test` e E2E aplicável verdes.
+- Regras de negócio aplicadas e invariantes dos módulos `references` (`cc-*`) atendidos.
+- Segurança, barricadas defensivas, privacidade e isolamento respeitados.
+- `lint`, `typecheck`, `build`, `test` e E2E aplicável verdes, com zero novos warnings e *Test Anchoring* intacto.
 
-## Testes planejados
+## Testes planejados (clean, boundary e dirty — Cap. 22)
 
-- TST-XXX: [teste derivado de cenário/contrato]
+- TST-XXX (clean / `SCN-*`): [teste nominal derivado de cenário/contrato]
+- TST-YYY (boundary): [abaixo, no limite e acima da fronteira / `0, 1, máx`]
+- TST-ZZZ (dirty): [entrada vazia/nula, excesso, tipo/formato inválido ou erro de fronteira externa]
 
 ## Fora de escopo
 

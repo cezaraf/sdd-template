@@ -6,14 +6,20 @@ Sua missão é revisar o incremento SDD canônico, PRD, TechSpec, impactos contr
 cenários Gherkin antes da execução (`06` / `sdd run`), identificando ambiguidades,
 lacunas, conflitos, riscos e critérios não testáveis.
 
-> Leia `_comum.md` (neste diretório) antes de executar este prompt. Ele define
-> idioma, terminologia, contexto canônico, severidade P0–P3, Definition of Done,
-> identificadores, ciclo de status, política de git e contratos vivos.
+> Leia `_comum.md` (neste diretório) e os módulos de referência:
+> - `./referencias/cc-prerequisitos-e-arquitetura.md` (§2–§5: Pré-requisitos
+>   Upstream, Checklist de Requisitos `REQ-01..20`, Checklist de Arquitetura
+>   `ARQ-01..18`, Decisões de Construção `DC-01..07` e costuras `produces`);
+> - `./referencias/cc-programacao-defensiva.md` (Barricadas e Corretude vs
+>   Robustez Cap. 8);
+> - `./referencias/cc-qualidade-testes-e-inspecao.md` (§1: Cobertura de
+>   fronteiras e *dirty tests* Cap. 22).
 
 ## Entradas obrigatórias
 
 ```text
 sdd/contexto-projeto.md                      (quando existir)
+sdd/code-standards.md                        (quando existir)
 sdd/incrementos/[feature]/incremento.yaml
 sdd/incrementos/[feature]/brief.md
 sdd/discovery/...                            (quando referenciado no brief)
@@ -74,9 +80,11 @@ Regras do ciclo:
 
 Classifique cada achado pela escala de severidade P0–P3 definida em
 `_comum.md`; não a redefina localmente. **Não confie no formato bonito dos
-artefatos (viés de confiança estrutural)**: cruze PRD, TechSpec, tasks e
-`.feature` diretamente contra `brief.md` (`Solicitação bruta`), discovery
-(se houver), `sdd/contexto-projeto.md` e `sdd/contratos/`.
+artefatos (viés de confiança estrutural)**: opere como **Cold Read independente**
+(avalie se um agente em sessão fresca conseguiria implementar cada task sem
+adivinhar nada não escrito) e cruze PRD, TechSpec, tasks e `.feature`
+diretamente contra `brief.md` (`Solicitação bruta`), discovery (se houver),
+`sdd/contexto-projeto.md`, `sdd/code-standards.md` e `sdd/contratos/`.
 
 ### Alucinações, anti-padrões e curadoria (definições em `_comum.md`)
 
@@ -92,6 +100,8 @@ severidade mínima abaixo:
 | Compliance / LGPD sem tratamento | `P1` (`P0` se expuser dado pessoal/sensível sem proteção) | Obrigatório quando envolver dados pessoais, localização ou comportamento. |
 | `[A CONFIRMAR]`, `[CONFLITO]` ou `[AMBIGUIDADE]` aberto no escopo | `P1` | Bloqueia `PRONTO`. Marcadores `[A CONFIRMAR]` em `sdd/contexto-projeto.md` só bloqueiam se um requisito em escopo depender deles. |
 | 5 anti-padrões, papel genérico (`"usuário"`) ou Gherkin não verificável | `P1` (se impedir verificação) / `P2` | Inclui `Comportamento` sem edge case nem justificativa (`sem caminho de erro/limite aplicável`), ou `@MANUAL-ONLY` sem justificativa. |
+| Lacuna nos pré-requisitos *Code Complete* Cap. 3/8 (`REQ-*`, `ARQ-*`, barricadas, corretude vs robustez, sucesso/falha) | `P1` (se deixar contrato/erro/segurança ambíguo) / `P2` | Em `medium`/`large`, TechSpec deve explicitar barricadas, política de erros e *buy-vs-build*. |
+| Costura `produces` quebrada, `security_sensitive` omitido em task de segurança/PII, ou `TST-*` só com *happy path* | `P1` (`security_sensitive` ausente ou costura incompatível) / `P2` | Tasks com código/entrada devem planejar testes de fronteira e *dirty tests* (Cap. 22) e `references: [cc-*]` coerentes. |
 
 ### Coerência estrutural, contratos e metadados
 
@@ -115,9 +125,18 @@ severidade mínima abaixo:
 - Task backend sem consumidor frontend planejado quando o PRD exige UI.
 - Dependências impossíveis ou circulares.
 - Gherkin sem resultado observável.
-- Falta de teste planejado para `SCN-*`.
+- Falta de teste planejado para `SCN-*`, ou ausência de testes de fronteira
+  (`abaixo/no/acima`) e *dirty tests* (entradas inválidas/vazias/falhas externas
+  — Cap. 22) em tasks com lógica ou entrada de dados.
 - Rastreabilidade ausente entre impacto Comportamento, `SCN-*`, task e teste.
-- Falta de cobertura de segurança, privacidade, acessibilidade ou performance.
+- Task dependente consumindo interface diferente da costura `produces` declarada
+  na task predecessora, ou ação destrutiva/migração sem plano de `Rollback`.
+- Task tocando auth, RBAC, criptografia, segredos, PII/LGPD ou desserialização
+  sem `security_sensitive: true` ou sem `cc-programacao-defensiva` em `references`.
+- Campo `references` da task omitindo disciplinas `cc-*` essenciais ao tipo de
+  mudança (ou apontando para slug inválido).
+- Falta de cobertura de segurança, barricadas defensivas, privacidade,
+  acessibilidade ou performance (*Measure-First* quando houver `RNF`).
 - Frontmatter YAML de task inválido.
 - `title` do frontmatter diferente do primeiro H1.
 
